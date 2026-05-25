@@ -1,0 +1,177 @@
+@page "/Consultas"
+@model SisVentasWeb.Pages.Consultas.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Consultas y Reportes"; ViewData["Active"] = "Consultas"; }
+
+<!-- Tabs -->
+<div style="display:flex;gap:8px;margin-bottom:20px;">
+  <button class="tab-btn active" onclick="mostrarTab('stock',this)">
+    <i class="bi bi-boxes"></i> Stock de artículos
+  </button>
+  <button class="tab-btn" onclick="mostrarTab('ingresos',this)">
+    <i class="bi bi-cart-plus"></i> Ingresos
+  </button>
+  <button class="tab-btn" onclick="mostrarTab('ventas',this)">
+    <i class="bi bi-receipt"></i> Ventas
+  </button>
+</div>
+
+<!-- Tab Stock -->
+<div id="tab-stock" class="tab-content">
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-boxes" style="color:var(--morado)"></i> Stock actual por artículo</span>
+      <div class="search-bar">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Buscar..." oninput="filtrar('tablaStock',this.value)"/>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="siif-table" id="tablaStock">
+        <thead>
+          <tr><th>Código</th><th>Artículo</th><th>Categoría</th><th>Ingresado</th><th>Stock actual</th><th>Vendido</th><th>% Vendido</th></tr>
+        </thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.Stock.Rows)
+          {
+            var ingresado = Convert.ToInt32(row["Cantidad_Ingreso"]);
+            var stock     = Convert.ToInt32(row["Cantidad_Stock"]);
+            var vendido   = Convert.ToInt32(row["Cantidad_Venta"]);
+            var pct       = ingresado > 0 ? (vendido * 100.0 / ingresado) : 0;
+            var badgeClass = stock == 0 ? "badge-danger" : stock < 5 ? "badge-warning" : "badge-success";
+            <tr>
+              <td><span class="badge badge-info">@row["codigo"]</span></td>
+              <td><strong>@row["nombre"]</strong></td>
+              <td>@row["Categoria"]</td>
+              <td>@ingresado</td>
+              <td><span class="badge @badgeClass">@stock</span></td>
+              <td>@vendido</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="flex:1;height:6px;background:var(--borde);border-radius:3px;">
+                    <div style="width:@pct.ToString("0")%;height:100%;background:var(--morado);border-radius:3px;"></div>
+                  </div>
+                  <span style="font-size:12px;color:var(--texto-sec)">@pct.ToString("0")%</span>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:16px;margin-top:12px;font-size:13px;">
+      <span><span class="badge badge-success">Verde</span> Stock OK</span>
+      <span><span class="badge badge-warning">Amarillo</span> Stock bajo (&lt;5)</span>
+      <span><span class="badge badge-danger">Rojo</span> Sin stock</span>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Ingresos -->
+<div id="tab-ingresos" class="tab-content" style="display:none">
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-cart-plus" style="color:var(--morado)"></i> Historial de ingresos</span>
+      <div class="search-bar">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Buscar..." oninput="filtrar('tablaIngresos',this.value)"/>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="siif-table" id="tablaIngresos">
+        <thead>
+          <tr><th>#</th><th>Proveedor</th><th>Trabajador</th><th>Fecha</th><th>Comprobante</th><th>Total</th><th>IGV</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.Ingresos.Rows)
+          {
+            <tr>
+              <td><span class="badge badge-info">@row["idingreso"]</span></td>
+              <td><strong>@row["Proveedor"]</strong></td>
+              <td>@row["Trabajador"]</td>
+              <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</td>
+              <td>@row["tipo_comprobante"] @row["serie"]-@row["correlativo"]</td>
+              <td><strong>L @string.Format("{0:N2}", row["Total"])</strong></td>
+              <td>@row["Impuesto"]%</td>
+              <td><span class="badge @(row["estado"].ToString()=="Activo"?"badge-success":"badge-warning")">@row["estado"]</span></td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr style="background:var(--morado-suave)">
+            <td colspan="5" style="text-align:right;font-weight:600;color:var(--morado)">TOTAL GENERAL:</td>
+            <td colspan="3" style="font-weight:700;color:var(--morado);font-size:15px;">
+              L @string.Format("{0:N2}", Model.TotalIngresos)
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Ventas -->
+<div id="tab-ventas" class="tab-content" style="display:none">
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-receipt" style="color:var(--morado)"></i> Historial de ventas</span>
+      <div class="search-bar">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Buscar..." oninput="filtrar('tablaVentas',this.value)"/>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="siif-table" id="tablaVentas">
+        <thead>
+          <tr><th>#</th><th>Cliente</th><th>Trabajador</th><th>Fecha</th><th>Comprobante</th><th>Total</th><th>IGV</th></tr>
+        </thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.Ventas.Rows)
+          {
+            <tr>
+              <td><span class="badge badge-info">@row["idventa"]</span></td>
+              <td><strong>@row["Cliente"]</strong></td>
+              <td>@row["Trabajador"]</td>
+              <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</td>
+              <td>@row["tipo_comprobante"] @row["serie"]-@row["correlativo"]</td>
+              <td><strong>L @string.Format("{0:N2}", row["Total"])</strong></td>
+              <td>@row["Impuesto"]%</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr style="background:var(--morado-suave)">
+            <td colspan="5" style="text-align:right;font-weight:600;color:var(--morado)">TOTAL GENERAL:</td>
+            <td colspan="2" style="font-weight:700;color:var(--morado);font-size:15px;">
+              L @string.Format("{0:N2}", Model.TotalVentas)
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<style>
+.tab-btn {
+  padding: 8px 18px; border-radius: 8px; border: 1px solid var(--borde);
+  background: var(--fondo-card); color: var(--texto-sec); cursor: pointer;
+  font-size: 14px; font-family: 'Segoe UI', sans-serif;
+  display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.tab-btn:hover { background: var(--morado-suave); color: var(--morado); }
+.tab-btn.active { background: var(--morado); color: #fff; border-color: var(--morado); }
+</style>
+<script>
+function mostrarTab(nombre, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + nombre).style.display = 'block';
+  btn.classList.add('active');
+}
+function filtrar(tablaId, texto) {
+  document.querySelectorAll('#' + tablaId + ' tbody tr').forEach(f =>
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+}
+</script>
+}

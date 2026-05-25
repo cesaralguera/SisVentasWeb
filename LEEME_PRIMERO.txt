@@ -1,0 +1,49 @@
+=======================================================
+  SIIF Web — Instrucciones de instalación
+=======================================================
+
+Si Visual Studio no puede restaurar los paquetes NuGet
+automáticamente, sigue estos pasos:
+
+PASO 1: Descargar el paquete manualmente
+─────────────────────────────────────────
+1. Abre tu navegador y ve a:
+   https://www.nuget.org/packages/Microsoft.Data.SqlClient/5.2.0
+
+2. Haz clic en "Download package" (botón en el lado derecho)
+   Se descargará: microsoft.data.sqlclient.5.2.0.nupkg
+
+3. Crea una carpeta llamada "packages" dentro de la 
+   carpeta SisVentasWeb\ (al mismo nivel que el .csproj)
+
+4. Copia el archivo .nupkg descargado a esa carpeta
+
+PASO 2: Configurar Visual Studio
+──────────────────────────────────
+1. En Visual Studio: 
+   Herramientas → Administrador de paquetes NuGet
+   → Configuración del Administrador de paquetes
+
+2. En "Orígenes de paquetes" clic en [+] y agrega:
+   Nombre: local
+   Origen: C:\ruta\a\tu\SisVentasWeb\packages
+
+3. Clic en Actualizar → Aceptar
+
+4. Clic derecho sobre el proyecto → Restaurar paquetes NuGet
+
+PASO 3: Ejecutar
+─────────────────
+Presiona F5 en Visual Studio.
+El sistema se abre en tu navegador en: https://localhost:xxxx/Login
+
+CADENA DE CONEXIÓN
+──────────────────
+Edita appsettings.json si tu SQL Server tiene otro nombre:
+  "Server=.\\SQLEXPRESS;Database=dbventas;..."
+  
+  Instancia por defecto:    Server=.
+  SQL Express:              Server=.\SQLEXPRESS
+  Nombre personalizado:     Server=.\TUNOMBRE
+
+=======================================================

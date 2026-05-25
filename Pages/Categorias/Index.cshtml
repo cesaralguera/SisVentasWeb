@@ -1,0 +1,104 @@
+@page "/Categorias"
+@model SisVentasWeb.Pages.Categorias.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Categorías"; ViewData["Active"] = "Categorias"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<div class="card">
+  <div class="card-header-bar">
+    <div class="search-bar">
+      <i class="bi bi-search"></i>
+      <input type="text" placeholder="Buscar categoría..." oninput="buscar(this.value)"/>
+    </div>
+    <button class="btn-primary" onclick="abrirModal()">
+      <i class="bi bi-plus-lg"></i> Nueva categoría
+    </button>
+  </div>
+  <div class="table-wrap">
+    <table class="siif-table" id="tabla">
+      <thead>
+        <tr><th>ID</th><th>Nombre</th><th>Descripción</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Categorias.Rows)
+        {
+          <tr>
+            <td><span class="badge badge-info">@row["idcategoria"]</span></td>
+            <td><strong>@row["nombre"]</strong></td>
+            <td style="color:var(--texto-sec)">@row["descripcion"]</td>
+            <td>
+              <button class="btn-secondary btn-sm"
+                onclick="editar(@row["idcategoria"],'@row["nombre"]','@row["descripcion"]')">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="post" asp-page-handler="Eliminar" style="display:inline"
+                    onsubmit="return confirm('¿Eliminar esta categoría?')">
+                <input type="hidden" name="id" value="@row["idcategoria"]"/>
+                <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:13px;color:var(--texto-sec);margin-top:12px;">
+    Total: <strong>@Model.Categorias.Rows.Count</strong> categorías
+  </p>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitulo">Nueva categoría</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="Idcategoria" id="hId"/>
+      <div class="form-group">
+        <label class="form-label">Nombre</label>
+        <input class="form-control" name="Nombre" id="fNombre" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <textarea class="form-control" name="Descripcion" id="fDesc" rows="3"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function abrirModal(esEdicion) {
+  if (!esEdicion) {
+    document.getElementById('modalTitulo').textContent = 'Nueva categoría';
+    document.getElementById('hId').value = '';
+    document.getElementById('fNombre').value = '';
+    document.getElementById('fDesc').value = '';
+  }
+  document.getElementById('modal').classList.add('show');
+}
+function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
+function editar(id, nombre, desc) {
+  document.getElementById('modalTitulo').textContent = 'Editar categoría';
+  document.getElementById('hId').value = id;
+  document.getElementById('fNombre').value = nombre;
+  document.getElementById('fDesc').value = desc;
+  abrirModal(true);
+}
+function buscar(texto) {
+  document.querySelectorAll('#tabla tbody tr').forEach(f =>
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+}
+</script>
+}

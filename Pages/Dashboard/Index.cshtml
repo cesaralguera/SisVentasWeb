@@ -1,0 +1,82 @@
+@page "/Dashboard"
+@model SisVentasWeb.Pages.Dashboard.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Dashboard"; ViewData["Active"] = "Dashboard"; }
+
+<div class="metric-grid">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-box-seam"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalArticulos</div>
+      <div class="metric-lbl">Artículos</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46;"><i class="bi bi-people"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalClientes</div>
+      <div class="metric-lbl">Clientes</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E;"><i class="bi bi-receipt"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalVentas</div>
+      <div class="metric-lbl">Ventas registradas</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEE2E2;color:#991B1B;"><i class="bi bi-cart-plus"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalIngresos</div>
+      <div class="metric-lbl">Ingresos registrados</div>
+    </div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-bar-chart-line" style="color:var(--morado)"></i> Stock por artículo</span>
+      <a href="/Articulos" class="btn-secondary btn-sm">Ver todos</a>
+    </div>
+    <div class="table-wrap">
+      <table class="siif-table">
+        <thead><tr><th>Artículo</th><th>Categoría</th><th>Stock</th><th>Vendido</th></tr></thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.Stock.Rows)
+          {
+            <tr>
+              <td>@row["nombre"]</td>
+              <td><span class="badge badge-info">@row["Categoria"]</span></td>
+              <td><strong>@row["Cantidad_Stock"]</strong></td>
+              <td>@row["Cantidad_Venta"]</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-receipt" style="color:var(--morado)"></i> Últimas ventas</span>
+      <a href="/Ventas" class="btn-secondary btn-sm">Ver todas</a>
+    </div>
+    <div class="table-wrap">
+      <table class="siif-table">
+        <thead><tr><th>#</th><th>Cliente</th><th>Fecha</th><th>Total</th></tr></thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.UltimasVentas.Rows)
+          {
+            <tr>
+              <td>@row["idventa"]</td>
+              <td>@row["Cliente"]</td>
+              <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yy")</td>
+              <td><strong>L @string.Format("{0:N2}", row["Total"])</strong></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

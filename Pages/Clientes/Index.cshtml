@@ -1,0 +1,168 @@
+@page "/Clientes"
+@model SisVentasWeb.Pages.Clientes.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Clientes"; ViewData["Active"] = "Clientes"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<div class="card">
+  <div class="card-header-bar">
+    <div class="search-bar">
+      <i class="bi bi-search"></i>
+      <input type="text" placeholder="Buscar cliente..." oninput="buscar(this.value)"/>
+    </div>
+    <button class="btn-primary" onclick="abrirModal()">
+      <i class="bi bi-plus-lg"></i> Nuevo cliente
+    </button>
+  </div>
+  <div class="table-wrap">
+    <table class="siif-table" id="tabla">
+      <thead>
+        <tr>
+          <th>Nombre</th><th>Apellidos</th><th>Documento</th>
+          <th>Teléfono</th><th>Email</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Clientes.Rows)
+        {
+          var fechaNac = row["fecha_nacimiento"] != DBNull.Value
+            ? Convert.ToDateTime(row["fecha_nacimiento"]).ToString("yyyy-MM-dd") : "";
+          <tr>
+            <td><strong>@row["nombre"]</strong></td>
+            <td>@row["apellidos"]</td>
+            <td>
+              <span class="badge badge-info">@row["tipo_documento"]</span>
+              @row["num_documento"]
+            </td>
+            <td>@row["telefono"]</td>
+            <td style="color:var(--texto-sec)">@row["email"]</td>
+            <td>
+              <button class="btn-secondary btn-sm"
+                onclick="editar(@row["idcliente"],'@row["nombre"]','@row["apellidos"]','@row["sexo"]',
+                '@fechaNac','@row["tipo_documento"]','@row["num_documento"]',
+                '@row["direccion"]','@row["telefono"]','@row["email"]')">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="post" asp-page-handler="Eliminar" style="display:inline"
+                    onsubmit="return confirm('¿Eliminar este cliente?')">
+                <input type="hidden" name="id" value="@row["idcliente"]"/>
+                <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:13px;color:var(--texto-sec);margin-top:12px;">
+    Total: <strong>@Model.Clientes.Rows.Count</strong> clientes
+  </p>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box" style="max-width:600px">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitulo">Nuevo cliente</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="Idcliente" id="hId"/>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Nombre</label>
+          <input class="form-control" name="Nombre" id="fNombre" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Apellidos</label>
+          <input class="form-control" name="Apellidos" id="fApellidos"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Sexo</label>
+          <select class="form-control" name="Sexo" id="fSexo">
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha de nacimiento</label>
+          <input class="form-control" type="date" name="FechaNac" id="fFechaNac" required/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Tipo documento</label>
+          <select class="form-control" name="TipoDocumento" id="fTipoDoc">
+            <option value="DNI">DNI</option>
+            <option value="RNE">RNE</option>
+            <option value="Pasaporte">Pasaporte</option>
+            <option value="RUC">RUC</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Número documento</label>
+          <input class="form-control" name="NumDocumento" id="fNumDoc" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Dirección</label>
+        <input class="form-control" name="Direccion" id="fDireccion"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Teléfono</label>
+          <input class="form-control" name="Telefono" id="fTelefono"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" type="email" name="Email" id="fEmail"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function abrirModal(esEdicion) {
+  if (!esEdicion) {
+    document.getElementById('modalTitulo').textContent = 'Nuevo cliente';
+    ['hId','fNombre','fApellidos','fFechaNac','fNumDoc','fDireccion','fTelefono','fEmail']
+      .forEach(id => document.getElementById(id).value = '');
+    document.getElementById('fSexo').value = 'M';
+    document.getElementById('fTipoDoc').value = 'DNI';
+  }
+  document.getElementById('modal').classList.add('show');
+}
+function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
+function editar(id, nombre, apellidos, sexo, fechaNac, tipoDoc, numDoc, dir, tel, email) {
+  document.getElementById('modalTitulo').textContent = 'Editar cliente';
+  document.getElementById('hId').value        = id;
+  document.getElementById('fNombre').value    = nombre;
+  document.getElementById('fApellidos').value = apellidos;
+  document.getElementById('fSexo').value      = sexo;
+  document.getElementById('fFechaNac').value  = fechaNac;
+  document.getElementById('fTipoDoc').value   = tipoDoc;
+  document.getElementById('fNumDoc').value    = numDoc;
+  document.getElementById('fDireccion').value = dir;
+  document.getElementById('fTelefono').value  = tel;
+  document.getElementById('fEmail').value     = email;
+  abrirModal(true);
+}
+function buscar(texto) {
+  document.querySelectorAll('#tabla tbody tr').forEach(f =>
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+}
+</script>
+}

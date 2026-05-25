@@ -1,0 +1,215 @@
+@page "/Articulos"
+@model SisVentasWeb.Pages.Articulos.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Artículos"; ViewData["Active"] = "Articulos"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Métricas de stock -->
+<div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-box-seam"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalArticulos</div>
+      <div class="metric-lbl">Total artículos</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46">
+      <i class="bi bi-check-circle"></i>
+    </div>
+    <div>
+      <div class="metric-num">@Model.ConStock</div>
+      <div class="metric-lbl">Con stock</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E">
+      <i class="bi bi-exclamation-triangle"></i>
+    </div>
+    <div>
+      <div class="metric-num">@Model.StockBajo</div>
+      <div class="metric-lbl">Stock bajo (&lt;5)</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEE2E2;color:#991B1B">
+      <i class="bi bi-x-circle"></i>
+    </div>
+    <div>
+      <div class="metric-num">@Model.SinStock</div>
+      <div class="metric-lbl">Sin stock</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-bar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="search-bar">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Buscar artículo..." oninput="buscar(this.value)"/>
+      </div>
+      <!-- Filtro por stock -->
+      <select class="form-control" style="width:160px;padding:7px 12px" onchange="filtrarStock(this.value)">
+        <option value="todos">Todos</option>
+        <option value="con-stock">Con stock</option>
+        <option value="bajo">Stock bajo</option>
+        <option value="sin-stock">Sin stock</option>
+      </select>
+    </div>
+    <button class="btn-primary" onclick="abrirModal()">
+      <i class="bi bi-plus-lg"></i> Nuevo artículo
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="siif-table" id="tablaArticulos">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Nombre</th>
+          <th>Categoría</th>
+          <th>Presentación</th>
+          <th>Stock actual</th>
+          <th>Ingresado</th>
+          <th>Vendido</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.ArticulosConStock.Rows)
+        {
+          var stockActual  = row.Table.Columns.Contains("Cantidad_Stock")  && row["Cantidad_Stock"]  != DBNull.Value ? Convert.ToInt32(row["Cantidad_Stock"])  : 0;
+          var stockIngreso = row.Table.Columns.Contains("Cantidad_Ingreso") && row["Cantidad_Ingreso"] != DBNull.Value ? Convert.ToInt32(row["Cantidad_Ingreso"]) : 0;
+          var stockVenta   = row.Table.Columns.Contains("Cantidad_Venta")   && row["Cantidad_Venta"]   != DBNull.Value ? Convert.ToInt32(row["Cantidad_Venta"])   : 0;
+          var badgeClass   = stockActual == 0 ? "badge-danger" : stockActual < 5 ? "badge-warning" : "badge-success";
+          var stockTag     = stockActual == 0 ? "sin-stock" : stockActual < 5 ? "bajo" : "con-stock";
+          <tr data-stock="@stockTag">
+            <td><span class="badge badge-info">@row["codigo"]</span></td>
+            <td><strong>@row["nombre"]</strong></td>
+            <td>@row["Categoria"]</td>
+            <td>@(row.Table.Columns.Contains("PRESENTACION") ? row["PRESENTACION"] : "-")</td>
+            <td>
+              <span class="badge @badgeClass">@stockActual</span>
+            </td>
+            <td style="color:var(--texto-sec)">@stockIngreso</td>
+            <td style="color:var(--texto-sec)">@stockVenta</td>
+            <td>
+              <button class="btn-secondary btn-sm"
+                onclick="editarArticulo(@(row.Table.Columns.Contains("idarticulo") ? row["idarticulo"].ToString() : "0"),
+                  '@row["codigo"]','@row["nombre"]',
+                  '@(row.Table.Columns.Contains("descripcion") ? row["descripcion"] : "")',
+                  @(row.Table.Columns.Contains("idcategoria") ? row["idcategoria"].ToString() : "0"),
+                  @(row.Table.Columns.Contains("idpresentacion") ? row["idpresentacion"].ToString() : "0"))">
+                <i class="bi bi-pencil"></i>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:13px;color:var(--texto-sec);margin-top:12px;">
+    Total: <strong>@Model.ArticulosConStock.Rows.Count</strong> artículos
+  </p>
+</div>
+
+<!-- Modal Artículo -->
+<div class="modal-overlay" id="modalArticulo">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitulo">Nuevo artículo</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="Idarticulo" id="hIdarticulo"/>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Código</label>
+          <input class="form-control" name="Codigo" id="fCodigo" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nombre</label>
+          <input class="form-control" name="Nombre" id="fNombre" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescripcion"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Categoría</label>
+          <select class="form-control" name="Idcategoria" id="fIdcategoria" required>
+            <option value="">Seleccione...</option>
+            @foreach (System.Data.DataRow c in Model.Categorias.Rows)
+            {
+              <option value="@c["idcategoria"]">@c["nombre"]</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Presentación</label>
+          <select class="form-control" name="Idpresentacion" id="fIdpresentacion" required>
+            <option value="">Seleccione...</option>
+            @foreach (System.Data.DataRow p in Model.Presentaciones.Rows)
+            {
+              <option value="@p["idpresentacion"]">@p["nombre"]</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Código de barra</label>
+        <input class="form-control" name="Codbarra" id="fCodbarra"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function abrirModal(esEdicion) {
+  if (!esEdicion) {
+    document.getElementById('modalTitulo').textContent = 'Nuevo artículo';
+    document.getElementById('hIdarticulo').value = '';
+    document.getElementById('fCodigo').value = '';
+    document.getElementById('fNombre').value = '';
+    document.getElementById('fDescripcion').value = '';
+    document.getElementById('fIdcategoria').value = '';
+    document.getElementById('fIdpresentacion').value = '';
+    document.getElementById('fCodbarra').value = '';
+  }
+  document.getElementById('modalArticulo').classList.add('show');
+}
+function cerrarModal() { document.getElementById('modalArticulo').classList.remove('show'); }
+function editarArticulo(id, codigo, nombre, desc, idcat, idpres) {
+  document.getElementById('modalTitulo').textContent = 'Editar artículo';
+  document.getElementById('hIdarticulo').value = id;
+  document.getElementById('fCodigo').value = codigo;
+  document.getElementById('fNombre').value = nombre;
+  document.getElementById('fDescripcion').value = desc;
+  document.getElementById('fIdcategoria').value = idcat;
+  document.getElementById('fIdpresentacion').value = idpres;
+  abrirModal(true);
+}
+function buscar(texto) {
+  document.querySelectorAll('#tablaArticulos tbody tr').forEach(f =>
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+}
+function filtrarStock(valor) {
+  document.querySelectorAll('#tablaArticulos tbody tr').forEach(f => {
+    f.style.display = (valor === 'todos' || f.dataset.stock === valor) ? '' : 'none';
+  });
+}
+</script>
+}

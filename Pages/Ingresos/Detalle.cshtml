@@ -1,0 +1,231 @@
+@page "/Ingresos/Detalle"
+@model SisVentasWeb.Pages.Ingresos.DetalleModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Ingreso #" + Model.Idingreso + " — Artículos"; ViewData["Active"] = "Ingresos"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Header con info del ingreso -->
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="/Ingresos" class="btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver</a>
+    <div>
+      <span style="font-size:18px;font-weight:700;color:var(--texto-prim)">Ingreso #@Model.Idingreso</span>
+      <span style="font-size:13px;color:var(--texto-sec);margin-left:8px;">
+        @Model.InfoIngreso
+      </span>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span class="badge badge-info">@Model.Detalle.Rows.Count artículos</span>
+    <span style="font-size:15px;font-weight:700;color:var(--morado)">
+      Total: L @string.Format("{0:N2}", Model.TotalDetalle)
+    </span>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start;">
+
+  <!-- Panel izquierdo: Agregar artículo -->
+  <div class="card" style="position:sticky;top:80px;">
+    <div class="card-title" style="margin-bottom:4px;">
+      <i class="bi bi-plus-circle" style="color:var(--morado)"></i> Agregar artículo
+    </div>
+    <p style="font-size:12px;color:var(--texto-sec);margin-bottom:16px;">
+      Selecciona el artículo y llena los datos. El stock se actualizará automáticamente.
+    </p>
+    <form method="post" asp-page-handler="AgregarDetalle" id="formAgregar">
+      <input type="hidden" name="Idingreso" value="@Model.Idingreso"/>
+
+      <div class="form-group">
+        <label class="form-label">Artículo <span style="color:red">*</span></label>
+        <select class="form-control" name="Idarticulo" id="selArticulo" required onchange="cargarPrecio(this)">
+          <option value="">— Seleccione un artículo —</option>
+          @foreach (System.Data.DataRow a in Model.Articulos.Rows)
+          {
+            <option value="@a["idarticulo"]"
+              data-stock="@a["Cantidad_Stock"]"
+              data-nombre="@a["nombre"]">
+              @a["nombre"] — Stock: @a["Cantidad_Stock"]
+            </option>
+          }
+        </select>
+        <!-- Stock actual del artículo seleccionado -->
+        <div id="stockInfo" style="margin-top:6px;display:none;">
+          <span style="font-size:12px;color:var(--texto-sec)">Stock actual: </span>
+          <span id="stockActual" class="badge badge-info">0</span>
+          <span style="font-size:12px;color:var(--texto-sec);margin-left:6px;">→ después de este ingreso: </span>
+          <span id="stockNuevo" class="badge badge-success">0</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Precio compra L <span style="color:red">*</span></label>
+          <input class="form-control" type="number" name="PrecioCompra" id="fPrecioCompra"
+            step="0.01" min="0.01" required oninput="calcular()"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Precio venta L <span style="color:red">*</span></label>
+          <input class="form-control" type="number" name="PrecioVenta" id="fPrecioVenta"
+            step="0.01" min="0.01" required/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Cantidad <span style="color:red">*</span></label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="btn-secondary btn-sm" onclick="ajustarCant(-1)">−</button>
+          <input class="form-control" type="number" name="StockInicial" id="fCantidad"
+            min="1" value="1" required oninput="calcular()" style="text-align:center;font-weight:700;font-size:16px;"/>
+          <button type="button" class="btn-secondary btn-sm" onclick="ajustarCant(1)">+</button>
+        </div>
+      </div>
+
+      <!-- Subtotal calculado -->
+      <div style="background:var(--morado-suave);border-radius:8px;padding:10px 14px;
+           margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;color:var(--morado-texto)">Subtotal:</span>
+        <span id="lblSubtotal" style="font-size:18px;font-weight:700;color:var(--morado)">L 0.00</span>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">F. producción</label>
+          <input class="form-control" type="date" name="FechaProduccion"
+            value="@DateTime.Now.ToString("yyyy-MM-dd")" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">F. vencimiento</label>
+          <input class="form-control" type="date" name="FechaVencimiento"
+            value="@DateTime.Now.AddYears(1).ToString("yyyy-MM-dd")" required/>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary" style="width:100%;justify-content:center;padding:10px;">
+        <i class="bi bi-plus-lg"></i> Agregar al ingreso
+      </button>
+    </form>
+  </div>
+
+  <!-- Panel derecho: Detalle del ingreso -->
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title">
+        <i class="bi bi-list-ul" style="color:var(--morado)"></i> Artículos en este ingreso
+      </span>
+    </div>
+
+    @if (Model.Detalle.Rows.Count == 0)
+    {
+      <div style="text-align:center;padding:40px;color:var(--texto-sec);">
+        <i class="bi bi-inbox" style="font-size:48px;display:block;margin-bottom:12px;"></i>
+        <p>Aún no hay artículos en este ingreso.</p>
+        <p style="font-size:13px;">Usa el panel de la izquierda para agregar artículos.</p>
+      </div>
+    }
+    else
+    {
+      <div class="table-wrap">
+        <table class="siif-table">
+          <thead>
+            <tr>
+              <th>Artículo</th>
+              <th>P. Compra</th>
+              <th>P. Venta</th>
+              <th>Cantidad</th>
+              <th>Subtotal</th>
+              <th>F. Vence</th>
+              <th>Stock actualizado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @{ decimal total = 0; }
+            @foreach (System.Data.DataRow row in Model.Detalle.Rows)
+            {
+              var subtotal = Convert.ToDecimal(row["precio_compra"]) * Convert.ToInt32(row["stock_inicial"]);
+              total += subtotal;
+              var stockAct = row.Table.Columns.Contains("stock_actual") && row["stock_actual"] != DBNull.Value ? Convert.ToInt32(row["stock_actual"]) : Convert.ToInt32(row["stock_inicial"]);
+              <tr>
+                <td><strong>@row["Articulo"]</strong></td>
+                <td>L @string.Format("{0:N2}", row["precio_compra"])</td>
+                <td style="color:var(--verde,#198754);font-weight:600">L @string.Format("{0:N2}", row["precio_venta"])</td>
+                <td><span class="badge badge-info" style="font-size:14px">@row["stock_inicial"]</span></td>
+                <td><strong>L @string.Format("{0:N2}", subtotal)</strong></td>
+                <td style="font-size:12px;color:var(--texto-sec)">
+                  @(row["fecha_vencimiento"] != DBNull.Value
+                    ? Convert.ToDateTime(row["fecha_vencimiento"]).ToString("dd/MM/yy") : "—")
+                </td>
+                <td>
+                  <span class="badge @(stockAct > 0 ? "badge-success" : "badge-danger")">
+                    <i class="bi bi-box-seam"></i> @stockAct disponibles
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr style="background:var(--morado-suave)">
+              <td colspan="4" style="text-align:right;font-weight:600;color:var(--morado);padding:12px 14px;">
+                TOTAL INGRESO:
+              </td>
+              <td colspan="3" style="font-weight:700;color:var(--morado);font-size:17px;padding:12px 14px;">
+                L @string.Format("{0:N2}", total)
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Resumen de stock actualizado -->
+      <div style="margin-top:16px;background:#F0FDF4;border:1px solid #6EE7B7;
+           border-radius:8px;padding:12px 16px;">
+        <p style="font-size:13px;color:#065F46;margin:0;">
+          <i class="bi bi-check-circle-fill"></i>
+          <strong>Stock actualizado:</strong> Los artículos agregados ya están disponibles en el inventario.
+          El stock se refleja en tiempo real en el módulo de Artículos.
+        </p>
+      </div>
+    }
+  </div>
+</div>
+
+@section Scripts {
+<script>
+// Mostrar info de stock al seleccionar artículo
+function cargarPrecio(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  const stock = parseInt(opt.dataset.stock) || 0;
+  const cant  = parseInt(document.getElementById('fCantidad').value) || 1;
+
+  document.getElementById('stockInfo').style.display = opt.value ? 'block' : 'none';
+  document.getElementById('stockActual').textContent = stock;
+  document.getElementById('stockNuevo').textContent  = stock + cant;
+  calcular();
+}
+
+function ajustarCant(delta) {
+  const inp = document.getElementById('fCantidad');
+  const val = Math.max(1, (parseInt(inp.value) || 1) + delta);
+  inp.value = val;
+  calcular();
+}
+
+function calcular() {
+  const precio = parseFloat(document.getElementById('fPrecioCompra').value) || 0;
+  const cant   = parseInt(document.getElementById('fCantidad').value)        || 0;
+  document.getElementById('lblSubtotal').textContent = 'L ' + (precio * cant).toFixed(2);
+
+  // Actualizar stock proyectado
+  const sel = document.getElementById('selArticulo');
+  if (sel.value) {
+    const stockAct = parseInt(sel.options[sel.selectedIndex].dataset.stock) || 0;
+    document.getElementById('stockNuevo').textContent = stockAct + cant;
+  }
+}
+</script>
+}

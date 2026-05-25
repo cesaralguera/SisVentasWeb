@@ -1,0 +1,152 @@
+@page "/Ingresos"
+@model SisVentasWeb.Pages.Ingresos.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Ingresos de mercancía"; ViewData["Active"] = "Ingresos"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Métricas -->
+<div class="metric-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-cart-plus"></i></div>
+    <div><div class="metric-num">@Model.Ingresos.Rows.Count</div><div class="metric-lbl">Total ingresos</div></div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-currency-dollar"></i></div>
+    <div><div class="metric-num">L @string.Format("{0:N2}", Model.TotalGeneral)</div><div class="metric-lbl">Total comprado</div></div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-box-seam"></i></div>
+    <div><div class="metric-num">@Model.TotalUnidades</div><div class="metric-lbl">Unidades ingresadas</div></div>
+  </div>
+</div>
+
+<!-- Info del flujo -->
+<div style="background:var(--morado-suave);border:1px solid var(--borde);border-radius:10px;
+     padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--morado-texto)">
+  <i class="bi bi-info-circle" style="font-size:16px;color:var(--morado)"></i>
+  <span>El stock de cada artículo se actualiza automáticamente al agregar artículos al detalle de un ingreso.</span>
+</div>
+
+<div class="card">
+  <div class="card-header-bar">
+    <span class="card-title">Listado de ingresos</span>
+    <button class="btn-primary" onclick="document.getElementById('modalNuevo').classList.add('show')">
+      <i class="bi bi-plus-lg"></i> Registrar ingreso
+    </button>
+  </div>
+  <div class="table-wrap">
+    <table class="siif-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Proveedor</th><th>Trabajador</th><th>Fecha</th>
+          <th>Comprobante</th><th>Total</th><th>IGV</th><th>Estado</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Ingresos.Rows)
+        {
+          <tr>
+            <td><span class="badge badge-info">@row["idingreso"]</span></td>
+            <td><strong>@row["Proveedor"]</strong></td>
+            <td style="color:var(--texto-sec)">@row["Trabajador"]</td>
+            <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</td>
+            <td>@row["tipo_comprobante"] <strong>@row["serie"]-@row["correlativo"]</strong></td>
+            <td><strong style="color:var(--morado)">L @string.Format("{0:N2}", row["Total"])</strong></td>
+            <td style="color:var(--texto-sec)">@row["Impuesto"]%</td>
+            <td>
+              <span class="badge @(row["estado"].ToString()=="Activo" ? "badge-success" : "badge-warning")">
+                @row["estado"]
+              </span>
+            </td>
+            <td>
+              <a href="/Ingresos/Detalle?id=@row["idingreso"]" class="btn-primary btn-sm">
+                <i class="bi bi-box-seam"></i> Artículos
+              </a>
+              <form method="post" asp-page-handler="Eliminar" style="display:inline"
+                    onsubmit="return confirm('¿Eliminar este ingreso? El stock se revertirá.')">
+                <input type="hidden" name="id" value="@row["idingreso"]"/>
+                <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Nuevo Ingreso -->
+<div class="modal-overlay" id="modalNuevo">
+  <div class="modal-box" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-cart-plus"></i> Registrar nuevo ingreso</span>
+      <button class="modal-close" onclick="document.getElementById('modalNuevo').classList.remove('show')">&#x2715;</button>
+    </div>
+    <p style="font-size:13px;color:var(--texto-sec);margin-bottom:16px;">
+      Completa los datos del comprobante. Luego agregarás los artículos al detalle.
+    </p>
+    <form method="post" asp-page-handler="Guardar">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Proveedor</label>
+          <select class="form-control" name="Idproveedor" required>
+            <option value="">Seleccione...</option>
+            @foreach (System.Data.DataRow p in Model.Proveedores.Rows)
+            {
+              <option value="@p["idproveedor"]">@p["razon_social"]</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha</label>
+          <input class="form-control" type="date" name="Fecha"
+            value="@DateTime.Now.ToString("yyyy-MM-dd")" required/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Tipo comprobante</label>
+          <select class="form-control" name="TipoComprobante">
+            <option value="FACTURA">FACTURA</option>
+            <option value="BOLETA">BOLETA</option>
+            <option value="TICKET">TICKET</option>
+            <option value="NOTA">NOTA</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Serie</label>
+          <input class="form-control" name="Serie" maxlength="4" placeholder="F001" required/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Correlativo</label>
+          <input class="form-control" name="Correlativo" maxlength="7" placeholder="0000001" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">IGV (%)</label>
+          <input class="form-control" type="number" name="Igv" step="0.01" value="18.00" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Estado</label>
+        <select class="form-control" name="Estado">
+          <option value="Activo">Activo</option>
+          <option value="Anulado">Anulado</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary"
+          onclick="document.getElementById('modalNuevo').classList.remove('show')">Cancelar</button>
+        <button type="submit" class="btn-primary">
+          <i class="bi bi-arrow-right-circle"></i> Continuar → Agregar artículos
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
