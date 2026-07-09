@@ -6,6 +6,8 @@
     <RestoreAdditionalProjectSources>C:\Users\cesar.alguera\.nuget\packages</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.0" />
+    <PackageReference Include="QuestPDF" Version="2026.7.0" />
   </ItemGroup>
 </Project>
