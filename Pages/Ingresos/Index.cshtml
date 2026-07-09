@@ -44,7 +44,7 @@
       <thead>
         <tr>
           <th>#</th><th>Proveedor</th><th>Trabajador</th><th>Fecha</th>
-          <th>Comprobante</th><th>Total</th><th>IGV</th><th>Estado</th><th>Acciones</th>
+          <th>Comprobante</th><th>Total compra</th><th>ISV proveedor</th><th>Estado</th><th>Acciones</th>
         </tr>
       </thead>
       <tbody>
@@ -56,8 +56,8 @@
             <td style="color:var(--texto-sec)">@row["Trabajador"]</td>
             <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</td>
             <td>@row["tipo_comprobante"] <strong>@row["serie"]-@row["correlativo"]</strong></td>
-            <td><strong style="color:var(--morado)">L @string.Format("{0:N2}", row["Total"])</strong></td>
-            <td style="color:var(--texto-sec)">@row["Impuesto"]%</td>
+            <td><strong style="color:var(--morado)">L @string.Format("{0:N2}", row["Total"] != DBNull.Value ? row["Total"] : (object)0m)</strong></td>
+            <td style="color:var(--texto-sec)">@(row["Impuesto"] != DBNull.Value ? row["Impuesto"] + "%" : "—")</td>
             <td>
               <span class="badge @(row["estado"].ToString()=="Activo" ? "badge-success" : "badge-warning")">
                 @row["estado"]
@@ -112,10 +112,10 @@
         <div class="form-group">
           <label class="form-label">Tipo comprobante</label>
           <select class="form-control" name="TipoComprobante">
-            <option value="FACTURA">FACTURA</option>
-            <option value="BOLETA">BOLETA</option>
-            <option value="TICKET">TICKET</option>
-            <option value="NOTA">NOTA</option>
+            <option value="FACTURA">Factura</option>
+            <option value="NOTA DE CREDITO">Nota de crédito</option>
+            <option value="RECIBO">Recibo</option>
+            <option value="TICKET">Ticket de caja</option>
           </select>
         </div>
         <div class="form-group">
@@ -129,8 +129,12 @@
           <input class="form-control" name="Correlativo" maxlength="7" placeholder="0000001" required/>
         </div>
         <div class="form-group">
-          <label class="form-label">IGV (%)</label>
-          <input class="form-control" type="number" name="Igv" step="0.01" value="18.00" required/>
+          <label class="form-label">ISV en factura del proveedor (%)</label>
+          <input class="form-control" type="number" name="Igv" step="0.01" value="15.00" required
+                 title="Porcentaje de ISV que aparece en la factura de compra del proveedor. Use 0 si la factura no incluye ISV."/>
+          <small style="color:var(--texto-sec);font-size:11px">
+            15% estándar Honduras · 0% si es compra sin ISV (granos, verduras, etc.)
+          </small>
         </div>
       </div>
       <div class="form-group">

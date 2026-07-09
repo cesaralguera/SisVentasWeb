@@ -1,0 +1,572 @@
+@page "/Numeracion"
+@model SisVentasWeb.Pages.Numeracion.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Numeraciones"; ViewData["Active"] = "Numeracion"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+@{
+  System.Data.DataRow? rowArt  = null;
+  System.Data.DataRow? rowFact = null;
+  System.Data.DataRow? rowCli  = null;
+  System.Data.DataRow? rowProv = null;
+  foreach (System.Data.DataRow r in Model.Numeraciones.Rows)
+  {
+    if (r["tipo"].ToString() == "ARTICULO")  rowArt  = r;
+    if (r["tipo"].ToString() == "FACTURA")   rowFact = r;
+    if (r["tipo"].ToString() == "CLIENTE")   rowCli  = r;
+    if (r["tipo"].ToString() == "PROVEEDOR") rowProv = r;
+  }
+}
+
+<!-- ===================== CARD ARTÍCULOS ===================== -->
+@if (rowArt != null)
+{
+  var sig     = Convert.ToInt32(rowArt["siguiente_numero"]);
+  var lon     = Convert.ToInt32(rowArt["longitud_numero"]);
+  var ejemplo = sig.ToString().PadLeft(lon, '0');
+  var activo  = rowArt["estado"] != DBNull.Value && Convert.ToBoolean(rowArt["estado"]);
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header-bar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="bi bi-box-seam" style="font-size:20px;color:var(--morado)"></i>
+        <div>
+          <div style="font-weight:700;font-size:15px">Códigos de artículos</div>
+          <div style="font-size:12px;color:var(--texto-sec)">@rowArt["descripcion"]</div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="abrirModal(
+        @rowArt["id_numeracion"], 'ARTICULO', '@rowArt["descripcion"]',
+        @sig, @lon, @(activo ? "true" : "false"))">
+        <i class="bi bi-gear"></i> Configurar
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Siguiente número</div>
+        <div style="font-size:28px;font-weight:700;color:var(--morado)">@sig</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Longitud</div>
+        <div style="font-size:28px;font-weight:700">@lon</div>
+        <div style="font-size:11px;color:var(--texto-sec)">dígitos</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Próximo código</div>
+        <div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:.1em;color:#065F46">@ejemplo</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Estado</div>
+        <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:13px">
+          @(activo ? "Activo" : "Inactivo")
+        </span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===================== CARD PROVEEDORES ===================== -->
+@if (rowProv != null)
+{
+  var sig     = Convert.ToInt32(rowProv["siguiente_numero"]);
+  var lon     = Convert.ToInt32(rowProv["longitud_numero"]);
+  var ejemplo = sig.ToString().PadLeft(lon, '0');
+  var activo  = rowProv["estado"] != DBNull.Value && Convert.ToBoolean(rowProv["estado"]);
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header-bar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="bi bi-truck" style="font-size:20px;color:var(--morado)"></i>
+        <div>
+          <div style="font-weight:700;font-size:15px">Códigos de proveedores</div>
+          <div style="font-size:12px;color:var(--texto-sec)">@rowProv["descripcion"]</div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="abrirModalProv(
+        @rowProv["id_numeracion"], 'PROVEEDOR', '@rowProv["descripcion"]',
+        @sig, @lon, @(activo ? "true" : "false"))">
+        <i class="bi bi-gear"></i> Configurar
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Siguiente número</div>
+        <div style="font-size:28px;font-weight:700;color:var(--morado)">@sig</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Longitud</div>
+        <div style="font-size:28px;font-weight:700">@lon</div>
+        <div style="font-size:11px;color:var(--texto-sec)">dígitos</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Próximo código</div>
+        <div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:.1em;color:#065F46">@ejemplo</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Estado</div>
+        <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:13px">
+          @(activo ? "Activo" : "Inactivo")
+        </span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===================== CARD CLIENTES ===================== -->
+@if (rowCli != null)
+{
+  var sig     = Convert.ToInt32(rowCli["siguiente_numero"]);
+  var lon     = Convert.ToInt32(rowCli["longitud_numero"]);
+  var ejemplo = sig.ToString().PadLeft(lon, '0');
+  var activo  = rowCli["estado"] != DBNull.Value && Convert.ToBoolean(rowCli["estado"]);
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header-bar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="bi bi-people" style="font-size:20px;color:var(--morado)"></i>
+        <div>
+          <div style="font-weight:700;font-size:15px">Códigos de clientes</div>
+          <div style="font-size:12px;color:var(--texto-sec)">@rowCli["descripcion"]</div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="abrirModalCli(
+        @rowCli["id_numeracion"], 'CLIENTE', '@rowCli["descripcion"]',
+        @sig, @lon, @(activo ? "true" : "false"))">
+        <i class="bi bi-gear"></i> Configurar
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Siguiente número</div>
+        <div style="font-size:28px;font-weight:700;color:var(--morado)">@sig</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Longitud</div>
+        <div style="font-size:28px;font-weight:700">@lon</div>
+        <div style="font-size:11px;color:var(--texto-sec)">dígitos</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Próximo código</div>
+        <div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:.1em;color:#065F46">@ejemplo</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Estado</div>
+        <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:13px">
+          @(activo ? "Activo" : "Inactivo")
+        </span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===================== CARD FACTURAS SAR ===================== -->
+@if (rowFact != null)
+{
+  var sig      = Convert.ToInt32(rowFact["siguiente_numero"]);
+  var lon      = Convert.ToInt32(rowFact["longitud_numero"]);
+  var ejemplo  = sig.ToString().PadLeft(lon, '0');
+  var activo   = rowFact["estado"] != DBNull.Value && Convert.ToBoolean(rowFact["estado"]);
+  var tieneCai = rowFact["cai"] != DBNull.Value && rowFact["cai"].ToString() != "";
+  var vence    = rowFact["fecha_limite_emision"] != DBNull.Value
+                   ? Convert.ToDateTime(rowFact["fecha_limite_emision"]).ToString("dd/MM/yyyy") : null;
+  var vencida  = vence != null && Convert.ToDateTime(rowFact["fecha_limite_emision"]) < DateTime.Today;
+
+  <div class="card">
+    <div class="card-header-bar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="bi bi-shield-check" style="font-size:20px;color:var(--morado)"></i>
+        <div>
+          <div style="font-weight:700;font-size:15px">Numeración de facturas (SAR)</div>
+          <div style="font-size:12px;color:var(--texto-sec)">@rowFact["descripcion"]</div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="abrirModalSar(
+        @rowFact["id_numeracion"], 'FACTURA', '@rowFact["descripcion"]',
+        @sig, @lon,
+        '@(rowFact["cai"]           != DBNull.Value ? rowFact["cai"]           : "")',
+        '@(rowFact["rango_inicio"]  != DBNull.Value ? rowFact["rango_inicio"]  : "")',
+        '@(rowFact["rango_fin"]     != DBNull.Value ? rowFact["rango_fin"]     : "")',
+        '@(rowFact["fecha_limite_emision"] != DBNull.Value ? Convert.ToDateTime(rowFact["fecha_limite_emision"]).ToString("yyyy-MM-dd") : "")',
+        '@(rowFact["numero_establecimiento"] != DBNull.Value ? rowFact["numero_establecimiento"].ToString().Trim() : "")',
+        '@(rowFact["numero_punto_emision"]   != DBNull.Value ? rowFact["numero_punto_emision"].ToString().Trim()   : "")',
+        '@(rowFact["tipo_documento"]         != DBNull.Value ? rowFact["tipo_documento"].ToString().Trim()         : "")',
+        @(activo ? "true" : "false"))">
+        <i class="bi bi-gear"></i> Configurar
+      </button>
+    </div>
+
+    <!-- Métricas SAR -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px 20px 10px">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Siguiente factura</div>
+        <div style="font-size:28px;font-weight:700;color:var(--morado)">@sig</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Próximo número</div>
+        <div style="font-size:22px;font-weight:700;font-family:monospace;letter-spacing:.08em;color:#065F46">@ejemplo</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">CAI</div>
+        @if (tieneCai)
+        {
+          <span class="badge badge-success" style="font-size:12px">Configurado</span>
+        }
+        else
+        {
+          <span class="badge badge-danger" style="font-size:12px">Sin CAI</span>
+        }
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Estado</div>
+        <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:13px">
+          @(activo ? "Activo" : "Inactivo")
+        </span>
+      </div>
+    </div>
+
+    <!-- Detalle SAR -->
+    @if (tieneCai)
+    {
+      <div style="margin:0 20px 20px;padding:14px 16px;background:#F8F9FF;border:1px solid #E5E7EB;border-radius:10px">
+        <div style="font-size:11px;font-weight:700;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">
+          Detalle de autorización SAR
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px">
+          <div>
+            <span style="color:var(--texto-sec)">CAI:</span>
+            <span style="font-family:monospace;font-weight:600;margin-left:6px">@rowFact["cai"]</span>
+          </div>
+          <div>
+            <span style="color:var(--texto-sec)">Vence:</span>
+            <span style="font-weight:600;margin-left:6px;color:@(vencida ? "#991B1B" : "inherit")">
+              @(vence ?? "-") @(vencida ? "⚠ VENCIDO" : "")
+            </span>
+          </div>
+          <div>
+            <span style="color:var(--texto-sec)">Rango inicio:</span>
+            <span style="font-family:monospace;margin-left:6px">@(rowFact["rango_inicio"] != DBNull.Value ? rowFact["rango_inicio"] : "-")</span>
+          </div>
+          <div>
+            <span style="color:var(--texto-sec)">Rango fin:</span>
+            <span style="font-family:monospace;margin-left:6px">@(rowFact["rango_fin"] != DBNull.Value ? rowFact["rango_fin"] : "-")</span>
+          </div>
+          <div>
+            <span style="color:var(--texto-sec)">Establecimiento:</span>
+            <span style="font-family:monospace;margin-left:6px">@(rowFact["numero_establecimiento"] != DBNull.Value ? rowFact["numero_establecimiento"].ToString().Trim() : "-")</span>
+          </div>
+          <div>
+            <span style="color:var(--texto-sec)">Punto de emisión:</span>
+            <span style="font-family:monospace;margin-left:6px">@(rowFact["numero_punto_emision"] != DBNull.Value ? rowFact["numero_punto_emision"].ToString().Trim() : "-")</span>
+          </div>
+        </div>
+      </div>
+    }
+    else
+    {
+      <div style="margin:0 20px 20px;padding:14px 16px;background:#FEF3C7;border:1px solid #FCD34D;border-radius:10px;font-size:13px">
+        <i class="bi bi-exclamation-triangle" style="color:#92400E"></i>
+        <span style="color:#92400E;margin-left:6px">Sin datos SAR configurados. Haz clic en <strong>Configurar</strong> para ingresar el CAI y el rango autorizado.</span>
+      </div>
+    }
+  </div>
+}
+
+<!-- ===== Modal Artículos (simple) ===== -->
+<div class="modal-overlay" id="modalArt">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-box-seam"></i> Configurar códigos de artículos</span>
+      <button class="modal-close" onclick="cerrarModal('modalArt')">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="IdNumeracion" id="hIdArt"/>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescArt" required/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Siguiente número</label>
+          <input class="form-control" name="SiguienteNumero" id="fSigArt" type="number" min="1" oninput="actualizarEjemplo('Art')"/>
+          <small style="color:var(--texto-sec);font-size:11px">Cambiar solo para correcciones</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitud (dígitos)</label>
+          <input class="form-control" name="LongitudNumero" id="fLonArt" type="number" min="1" max="15" oninput="actualizarEjemplo('Art')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Próximo código</label>
+          <input class="form-control" id="fEjemploArt" readonly style="background:#F3F4F6;font-family:monospace;letter-spacing:.08em;font-weight:700"/>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstadoArt" value="true"/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLblArt" style="font-size:14px;font-weight:600">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal('modalArt')">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Modal Proveedores (simple) ===== -->
+<div class="modal-overlay" id="modalProv">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-truck"></i> Configurar códigos de proveedores</span>
+      <button class="modal-close" onclick="cerrarModal('modalProv')">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="IdNumeracion" id="hIdProv"/>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescProv" required/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Siguiente número</label>
+          <input class="form-control" name="SiguienteNumero" id="fSigProv" type="number" min="1" oninput="actualizarEjemplo('Prov')"/>
+          <small style="color:var(--texto-sec);font-size:11px">Cambiar solo para correcciones</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitud (dígitos)</label>
+          <input class="form-control" name="LongitudNumero" id="fLonProv" type="number" min="1" max="15" oninput="actualizarEjemplo('Prov')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Próximo código</label>
+          <input class="form-control" id="fEjemploProv" readonly style="background:#F3F4F6;font-family:monospace;letter-spacing:.08em;font-weight:700"/>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstadoProv" value="true"/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLblProv" style="font-size:14px;font-weight:600">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal('modalProv')">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Modal Clientes (simple) ===== -->
+<div class="modal-overlay" id="modalCli">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-people"></i> Configurar códigos de clientes</span>
+      <button class="modal-close" onclick="cerrarModal('modalCli')">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="IdNumeracion" id="hIdCli"/>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescCli" required/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Siguiente número</label>
+          <input class="form-control" name="SiguienteNumero" id="fSigCli" type="number" min="1" oninput="actualizarEjemplo('Cli')"/>
+          <small style="color:var(--texto-sec);font-size:11px">Cambiar solo para correcciones</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitud (dígitos)</label>
+          <input class="form-control" name="LongitudNumero" id="fLonCli" type="number" min="1" max="15" oninput="actualizarEjemplo('Cli')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Próximo código</label>
+          <input class="form-control" id="fEjemploCli" readonly style="background:#F3F4F6;font-family:monospace;letter-spacing:.08em;font-weight:700"/>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstadoCli" value="true"/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLblCli" style="font-size:14px;font-weight:600">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal('modalCli')">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Modal Facturas SAR (completo) ===== -->
+<div class="modal-overlay" id="modalSar">
+  <div class="modal-box" style="max-width:620px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-shield-check"></i> Configurar numeración de facturas (SAR)</span>
+      <button class="modal-close" onclick="cerrarModal('modalSar')">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="IdNumeracion" id="hIdSar"/>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescSar" required/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Siguiente número</label>
+          <input class="form-control" name="SiguienteNumero" id="fSigSar" type="number" min="1" oninput="actualizarEjemplo('Sar')"/>
+          <small style="color:var(--texto-sec);font-size:11px">Cambiar solo para correcciones</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitud (dígitos)</label>
+          <input class="form-control" name="LongitudNumero" id="fLonSar" type="number" min="1" max="15" oninput="actualizarEjemplo('Sar')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Próximo número</label>
+          <input class="form-control" id="fEjemploSar" readonly style="background:#F3F4F6;font-family:monospace;letter-spacing:.08em;font-weight:700"/>
+        </div>
+      </div>
+
+      <!-- Sección CAI SAR -->
+      <div style="border:1px solid #C7D2FE;border-radius:10px;padding:14px 16px;margin:14px 0;background:#F8F9FF">
+        <div style="font-size:12px;font-weight:700;color:var(--morado);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">
+          <i class="bi bi-shield-check"></i> Autorización SAR (CAI)
+        </div>
+        <div class="form-group">
+          <label class="form-label">Código de Autorización de Impresión (CAI)</label>
+          <input class="form-control" name="Cai" id="fCai"
+                 placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX"
+                 style="font-family:monospace;letter-spacing:.04em"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Rango autorizado — inicio</label>
+            <input class="form-control" name="RangoInicio" id="fRangoI"
+                   placeholder="001-001-01-00000001" style="font-family:monospace"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rango autorizado — fin</label>
+            <input class="form-control" name="RangoFin" id="fRangoF"
+                   placeholder="001-001-01-00099999" style="font-family:monospace"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Fecha límite de emisión</label>
+            <input class="form-control" name="FechaLimiteEmision" id="fFecha" type="date"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">N° Establecimiento</label>
+            <input class="form-control" name="NumeroEstablecimiento" id="fEstab"
+                   maxlength="3" placeholder="001" style="font-family:monospace;text-align:center"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">N° Punto emisión</label>
+            <input class="form-control" name="NumeroPuntoEmision" id="fPunto"
+                   maxlength="3" placeholder="001" style="font-family:monospace;text-align:center"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tipo documento</label>
+            <input class="form-control" name="TipoDocumento" id="fTipoDoc"
+                   maxlength="2" placeholder="01" style="font-family:monospace;text-align:center"/>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstadoSar" value="true"/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLblSar" style="font-size:14px;font-weight:600">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal('modalSar')">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function cerrarModal(id) { document.getElementById(id).classList.remove('show'); }
+
+function actualizarEjemplo(sufijo) {
+  var sig = parseInt(document.getElementById('fSig' + sufijo).value) || 1;
+  var lon = parseInt(document.getElementById('fLon' + sufijo).value) || 6;
+  document.getElementById('fEjemplo' + sufijo).value = String(sig).padStart(lon, '0');
+}
+
+function setToggle(sufijo, activo) {
+  var chk = document.getElementById('fEstado' + sufijo);
+  var lbl = document.getElementById('fEstadoLbl' + sufijo);
+  chk.checked     = activo;
+  lbl.textContent = activo ? 'Activo' : 'Inactivo';
+  lbl.style.color = activo ? 'var(--color-success,#065F46)' : 'var(--color-danger,#991B1B)';
+}
+
+// Modal artículos
+function abrirModal(id, tipo, desc, sig, lon, estado) {
+  document.getElementById('hIdArt').value    = id;
+  document.getElementById('fDescArt').value  = desc;
+  document.getElementById('fSigArt').value   = sig;
+  document.getElementById('fLonArt').value   = lon;
+  setToggle('Art', estado);
+  actualizarEjemplo('Art');
+  document.getElementById('modalArt').classList.add('show');
+}
+document.getElementById('fEstadoArt').addEventListener('change', function() { setToggle('Art', this.checked); });
+
+// Modal proveedores
+function abrirModalProv(id, tipo, desc, sig, lon, estado) {
+  document.getElementById('hIdProv').value    = id;
+  document.getElementById('fDescProv').value  = desc;
+  document.getElementById('fSigProv').value   = sig;
+  document.getElementById('fLonProv').value   = lon;
+  setToggle('Prov', estado);
+  actualizarEjemplo('Prov');
+  document.getElementById('modalProv').classList.add('show');
+}
+document.getElementById('fEstadoProv').addEventListener('change', function() { setToggle('Prov', this.checked); });
+
+// Modal clientes
+function abrirModalCli(id, tipo, desc, sig, lon, estado) {
+  document.getElementById('hIdCli').value    = id;
+  document.getElementById('fDescCli').value  = desc;
+  document.getElementById('fSigCli').value   = sig;
+  document.getElementById('fLonCli').value   = lon;
+  setToggle('Cli', estado);
+  actualizarEjemplo('Cli');
+  document.getElementById('modalCli').classList.add('show');
+}
+document.getElementById('fEstadoCli').addEventListener('change', function() { setToggle('Cli', this.checked); });
+
+// Modal SAR
+function abrirModalSar(id, tipo, desc, sig, lon, cai, ri, rf, fecha, estab, punto, tipoDoc, estado) {
+  document.getElementById('hIdSar').value    = id;
+  document.getElementById('fDescSar').value  = desc;
+  document.getElementById('fSigSar').value   = sig;
+  document.getElementById('fLonSar').value   = lon;
+  document.getElementById('fCai').value      = cai;
+  document.getElementById('fRangoI').value   = ri;
+  document.getElementById('fRangoF').value   = rf;
+  document.getElementById('fFecha').value    = fecha;
+  document.getElementById('fEstab').value    = estab;
+  document.getElementById('fPunto').value    = punto;
+  document.getElementById('fTipoDoc').value  = tipoDoc;
+  setToggle('Sar', estado);
+  actualizarEjemplo('Sar');
+  document.getElementById('modalSar').classList.add('show');
+}
+document.getElementById('fEstadoSar').addEventListener('change', function() { setToggle('Sar', this.checked); });
+</script>
+}

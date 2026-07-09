@@ -36,10 +36,12 @@ namespace SisVentasWeb.Pages.Ingresos
             using var con = Conexion.GetConnection();
             var sql = @"
                 SELECT a.idarticulo, a.nombre,
+                    ISNULL(a.precio_compra, 0) AS precio_compra,
+                    ISNULL(a.precio_venta,  0) AS precio_venta,
                     ISNULL(SUM(di.stock_actual), 0) AS Cantidad_Stock
                 FROM articulo a
                 LEFT JOIN detalle_ingreso di ON a.idarticulo = di.idarticulo
-                GROUP BY a.idarticulo, a.nombre
+                GROUP BY a.idarticulo, a.nombre, a.precio_compra, a.precio_venta
                 ORDER BY a.nombre";
             new SqlDataAdapter(new SqlCommand(sql, con)).Fill(dt);
             return dt;

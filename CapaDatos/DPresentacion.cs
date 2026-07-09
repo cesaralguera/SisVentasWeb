@@ -35,7 +35,8 @@ namespace SisVentasWeb.CapaDatos
             using var cmd = new SqlCommand("speliminar_presentacion", con) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.Add(new SqlParameter("@idpresentacion", SqlDbType.Int) { Value = id });
             try { return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se eliminó"; }
-            catch { return "No se puede eliminar: tiene artículos asociados."; }
+            catch (SqlException ex) when (ex.Number == 547)
+            { return "No se puede eliminar: la presentación tiene artículos asociados."; }
         }
 
         public DataTable Mostrar()
@@ -43,6 +44,16 @@ namespace SisVentasWeb.CapaDatos
             var dt = new DataTable();
             using var con = Conexion.GetConnection();
             using var cmd = new SqlCommand("spmostrar_presentacion", con) { CommandType = CommandType.StoredProcedure };
+            new SqlDataAdapter(cmd).Fill(dt);
+            return dt;
+        }
+
+        public DataTable Buscar(string texto)
+        {
+            var dt = new DataTable();
+            using var con = Conexion.GetConnection();
+            using var cmd = new SqlCommand("spbuscar_presentacion", con) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.Add(new SqlParameter("@textobuscar", SqlDbType.VarChar, 50) { Value = texto });
             new SqlDataAdapter(cmd).Fill(dt);
             return dt;
         }

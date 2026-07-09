@@ -49,7 +49,9 @@
           {
             <option value="@a["idarticulo"]"
               data-stock="@a["Cantidad_Stock"]"
-              data-nombre="@a["nombre"]">
+              data-nombre="@a["nombre"]"
+              data-pcompra="@a["precio_compra"]"
+              data-pventa="@a["precio_venta"]">
               @a["nombre"] — Stock: @a["Cantidad_Stock"]
             </option>
           }
@@ -68,11 +70,17 @@
           <label class="form-label">Precio compra L <span style="color:red">*</span></label>
           <input class="form-control" type="number" name="PrecioCompra" id="fPrecioCompra"
             step="0.01" min="0.01" required oninput="calcular()"/>
+          <small id="refCompra" style="font-size:11px;color:var(--texto-sec);display:none">
+            Referencia catálogo: <span id="refCompraVal"></span>
+          </small>
         </div>
         <div class="form-group">
           <label class="form-label">Precio venta L <span style="color:red">*</span></label>
           <input class="form-control" type="number" name="PrecioVenta" id="fPrecioVenta"
             step="0.01" min="0.01" required/>
+          <small id="refVenta" style="font-size:11px;color:var(--texto-sec);display:none">
+            Referencia catálogo: <span id="refVentaVal"></span>
+          </small>
         </div>
       </div>
 
@@ -147,7 +155,8 @@
             @{ decimal total = 0; }
             @foreach (System.Data.DataRow row in Model.Detalle.Rows)
             {
-              var subtotal = Convert.ToDecimal(row["precio_compra"]) * Convert.ToInt32(row["stock_inicial"]);
+              var subtotal = (row["precio_compra"] != DBNull.Value ? Convert.ToDecimal(row["precio_compra"]) : 0m)
+                           * (row["stock_inicial"] != DBNull.Value ? Convert.ToInt32(row["stock_inicial"]) : 0);
               total += subtotal;
               var stockAct = row.Table.Columns.Contains("stock_actual") && row["stock_actual"] != DBNull.Value ? Convert.ToInt32(row["stock_actual"]) : Convert.ToInt32(row["stock_inicial"]);
               <tr>
@@ -198,13 +207,26 @@
 <script>
 // Mostrar info de stock al seleccionar artículo
 function cargarPrecio(sel) {
-  const opt = sel.options[sel.selectedIndex];
-  const stock = parseInt(opt.dataset.stock) || 0;
-  const cant  = parseInt(document.getElementById('fCantidad').value) || 1;
+  const opt     = sel.options[sel.selectedIndex];
+  const stock   = parseInt(opt.dataset.stock)   || 0;
+  const cant    = parseInt(document.getElementById('fCantidad').value) || 1;
+  const pcompra = parseFloat(opt.dataset.pcompra) || 0;
+  const pventa  = parseFloat(opt.dataset.pventa)  || 0;
 
   document.getElementById('stockInfo').style.display = opt.value ? 'block' : 'none';
   document.getElementById('stockActual').textContent = stock;
   document.getElementById('stockNuevo').textContent  = stock + cant;
+
+  if (opt.value && pcompra > 0) {
+    document.getElementById('fPrecioCompra').value = pcompra.toFixed(2);
+    document.getElementById('refCompra').style.display    = 'block';
+    document.getElementById('refCompraVal').textContent   = 'L. ' + pcompra.toFixed(2);
+  }
+  if (opt.value && pventa > 0) {
+    document.getElementById('fPrecioVenta').value = pventa.toFixed(2);
+    document.getElementById('refVenta').style.display     = 'block';
+    document.getElementById('refVentaVal').textContent    = 'L. ' + pventa.toFixed(2);
+  }
   calcular();
 }
 

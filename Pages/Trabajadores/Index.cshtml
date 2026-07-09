@@ -1,0 +1,396 @@
+@page "/Trabajadores"
+@model SisVentasWeb.Pages.Trabajadores.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Trabajadores"; ViewData["Active"] = "Trabajadores"; }
+
+@using System.Security.Claims
+@{
+  var miId = int.TryParse(User.FindFirst(ClaimTypes.Name)?.Value, out int me) ? me : 0;
+}
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    <i class="bi @(TempData["EsError"] as bool? == true ? "bi-x-circle" : "bi-check-circle")"></i>
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Métricas -->
+<div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-person-badge"></i></div>
+    <div>
+      <div class="metric-num">@Model.Trabajadores.Rows.Count</div>
+      <div class="metric-lbl">Total trabajadores</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#EDE9FE;color:#6D28D9"><i class="bi bi-shield-check"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalAdmins</div>
+      <div class="metric-lbl">Administradores</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-cash-register"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalCajeros</div>
+      <div class="metric-lbl">Cajeros</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-check-circle"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalActivos</div>
+      <div class="metric-lbl">Activos</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-bar">
+    <div class="search-bar" style="flex:1;max-width:360px">
+      <i class="bi bi-search"></i>
+      <input type="text" id="busqueda" placeholder="Buscar por nombre, usuario..."
+             oninput="buscar(this.value)" autocomplete="off"/>
+    </div>
+    <button class="btn-primary" onclick="abrirModalNuevo()">
+      <i class="bi bi-plus-lg"></i> Nuevo trabajador
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="siif-table" id="tabla">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Usuario</th>
+          <th>Rol</th>
+          <th>Teléfono</th>
+          <th>Email</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Trabajadores.Rows)
+        {
+          var esAdmin  = row["acceso"].ToString() == "Administrador";
+          var activo   = row["estado"] != DBNull.Value && Convert.ToBoolean(row["estado"]);
+          var esYo     = Convert.ToInt32(row["idtrabajador"]) == miId;
+          var fechaNac = row["fecha_nacimiento"] != DBNull.Value
+                         ? Convert.ToDateTime(row["fecha_nacimiento"]).ToString("yyyy-MM-dd") : "";
+          var bloqueado = row.Table.Columns.Contains("bloqueado")
+                          && row["bloqueado"] != DBNull.Value && Convert.ToBoolean(row["bloqueado"]);
+          var intentos  = row.Table.Columns.Contains("intentos_fallidos")
+                          && row["intentos_fallidos"] != DBNull.Value ? Convert.ToInt32(row["intentos_fallidos"]) : 0;
+          <tr>
+            <td>
+              <strong>@row["apellidos"]@(row["apellidos"].ToString() != "" && row["nombre"].ToString() != "" ? ", " : "")@row["nombre"]</strong>
+              @if (esYo)
+              {
+                <span class="badge" style="background:#EDE9FE;color:#6D28D9;font-size:10px;margin-left:4px">Tú</span>
+              }
+              @if (bloqueado)
+              {
+                <span class="badge badge-danger" style="font-size:10px;margin-left:4px">
+                  <i class="bi bi-lock-fill"></i> Bloqueado
+                </span>
+              }
+              @if (row["email"].ToString() != "")
+              {
+                <div style="font-size:11px;color:var(--texto-sec)">@row["email"]</div>
+              }
+            </td>
+            <td>
+              <span style="font-family:monospace;font-size:13px;background:#F3F4F6;padding:2px 8px;border-radius:6px">
+                @row["usuario"]
+              </span>
+            </td>
+            <td>
+              @if (esAdmin)
+              {
+                <span class="badge" style="background:#EDE9FE;color:#6D28D9">
+                  <i class="bi bi-shield-check"></i> Administrador
+                </span>
+              }
+              else
+              {
+                <span class="badge" style="background:#FEF3C7;color:#92400E">
+                  <i class="bi bi-cash-register"></i> Cajero
+                </span>
+              }
+            </td>
+            <td>@row["telefono"]</td>
+            <td style="font-size:12px;color:var(--texto-sec)">@row["email"]</td>
+            <td>
+              <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:12px">
+                @(activo ? "Activo" : "Inactivo")
+              </span>
+            </td>
+            <td>
+              <button type="button" class="btn-secondary btn-sm"
+                data-id="@row["idtrabajador"]"
+                data-nombre="@row["nombre"]"
+                data-apellidos="@row["apellidos"]"
+                data-sexo="@row["sexo"]"
+                data-fechanac="@fechaNac"
+                data-numdoc="@row["num_documento"]"
+                data-direccion="@row["direccion"]"
+                data-telefono="@row["telefono"]"
+                data-email="@row["email"]"
+                data-acceso="@row["acceso"]"
+                data-usuario="@row["usuario"]"
+                data-estado="@activo.ToString().ToLower()"
+                onclick="editarBtn(this)">
+                <i class="bi bi-pencil"></i>
+              </button>
+              @if (bloqueado)
+              {
+                <form method="post" asp-page-handler="Desbloquear" style="display:inline"
+                      title="Desbloquear usuario">
+                  <input type="hidden" name="id" value="@row["idtrabajador"]"/>
+                  <button type="submit" class="btn-sm" style="background:#f39c12;color:#fff;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;">
+                    <i class="bi bi-unlock"></i>
+                  </button>
+                </form>
+              }
+              @if (!esYo)
+              {
+                <form method="post" asp-page-handler="Eliminar" style="display:inline"
+                      onsubmit="return confirm('Eliminar a @row["nombre"] @row["apellidos"]? Esta accion no se puede deshacer.')">
+                  <input type="hidden" name="id" value="@row["idtrabajador"]"/>
+                  <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                </form>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══ MODAL NUEVO / EDITAR ═══ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitulo"><i class="bi bi-person-badge"></i> Nuevo trabajador</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="Idtrabajador" id="hId" value="0"/>
+
+      <!-- Datos personales -->
+      <div style="font-size:11px;font-weight:700;color:var(--morado);text-transform:uppercase;
+                  letter-spacing:.06em;margin-bottom:10px;border-bottom:1px solid var(--borde);padding-bottom:6px">
+        <i class="bi bi-person"></i> Datos personales
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Nombre(s) <span style="color:red">*</span></label>
+          <input class="form-control" name="Nombre" id="fNombre" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Apellidos <span style="color:red">*</span></label>
+          <input class="form-control" name="Apellidos" id="fApellidos" required/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Sexo</label>
+          <select class="form-control" name="Sexo" id="fSexo">
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha de nacimiento <span style="color:red">*</span></label>
+          <input class="form-control" type="date" name="FechaNac" id="fFechaNac" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">N° Documento (Identidad)</label>
+          <input class="form-control" name="NumDocumento" id="fNumDoc"
+                 placeholder="0801-1999-12345" maxlength="20"/>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Teléfono</label>
+          <input class="form-control" name="Telefono" id="fTelefono" placeholder="9999-9999"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" type="email" name="Email" id="fEmail"/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Dirección</label>
+        <input class="form-control" name="Direccion" id="fDireccion"/>
+      </div>
+
+      <!-- Acceso al sistema -->
+      <div style="font-size:11px;font-weight:700;color:var(--morado);text-transform:uppercase;
+                  letter-spacing:.06em;margin:16px 0 10px;border-bottom:1px solid var(--borde);padding-bottom:6px">
+        <i class="bi bi-key"></i> Acceso al sistema
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Rol <span style="color:red">*</span></label>
+          <select class="form-control" name="Acceso" id="fAcceso">
+            <option value="Administrador">Administrador — acceso total</option>
+            <option value="Cajero">Cajero — solo Ventas y Consultas</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Usuario <span style="color:red">*</span></label>
+          <input class="form-control" name="Usuario" id="fUsuario" required
+                 placeholder="nombre.apellido" autocomplete="off"
+                 oninput="this.value=this.value.replace(/\s/g,'').toLowerCase()"/>
+          <small style="color:var(--texto-sec);font-size:11px">Solo letras, números y punto. Sin espacios.</small>
+        </div>
+      </div>
+
+      <!-- Contraseña -->
+      <div style="background:#F8F9FF;border:1px solid #C7D2FE;border-radius:10px;padding:14px 16px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:700;color:var(--morado);margin-bottom:10px" id="lblPassword">
+          <i class="bi bi-lock"></i> Contraseña <span id="lblPassObligatorio" style="color:red">*</span>
+        </div>
+        <div class="form-row" style="margin-bottom:0">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Contraseña</label>
+            <input class="form-control" type="password" name="Password" id="fPassword"
+                   autocomplete="new-password" placeholder="Mínimo 6 caracteres"/>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Confirmar contraseña</label>
+            <input class="form-control" type="password" id="fPasswordConf"
+                   placeholder="Repetir contraseña" oninput="validarPass()"/>
+          </div>
+        </div>
+        <small id="msgPass" style="font-size:11px;color:var(--texto-sec);margin-top:6px;display:block">
+          En edición: deja en blanco para no cambiar la contraseña.
+        </small>
+      </div>
+
+      <!-- Estado -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px" id="grpEstado">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstado" value="true" checked/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLbl" style="font-size:14px;font-weight:600;color:var(--color-success,#065F46)">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <small id="msgEstado" style="font-size:11px;color:var(--texto-sec)"></small>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary" id="btnGuardar">
+          <i class="bi bi-floppy"></i> Guardar trabajador
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+var esEdicion = false;
+var miId      = @miId;
+
+function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
+
+function setEstado(activo) {
+  var chk = document.getElementById('fEstado');
+  var lbl = document.getElementById('fEstadoLbl');
+  chk.checked     = activo;
+  lbl.textContent = activo ? 'Activo' : 'Inactivo';
+  lbl.style.color = activo ? 'var(--color-success,#065F46)' : 'var(--color-danger,#991B1B)';
+}
+document.getElementById('fEstado').addEventListener('change', function() { setEstado(this.checked); });
+
+function validarPass() {
+  var p1 = document.getElementById('fPassword').value;
+  var p2 = document.getElementById('fPasswordConf').value;
+  var msg = document.getElementById('msgPass');
+  if (p2 === '') { msg.style.color = 'var(--texto-sec)'; msg.textContent = esEdicion ? 'Deja en blanco para no cambiar la contraseña.' : ''; return; }
+  if (p1 !== p2) { msg.style.color = '#991B1B'; msg.textContent = '⚠ Las contraseñas no coinciden.'; }
+  else           { msg.style.color = '#065F46'; msg.textContent = '✓ Las contraseñas coinciden.'; }
+}
+
+function abrirModalNuevo() {
+  esEdicion = false;
+  document.getElementById('modalTitulo').innerHTML  = '<i class="bi bi-person-badge"></i> Nuevo trabajador';
+  document.getElementById('hId').value              = '0';
+  document.getElementById('fNombre').value          = '';
+  document.getElementById('fApellidos').value       = '';
+  document.getElementById('fSexo').value            = 'M';
+  document.getElementById('fFechaNac').value        = '';
+  document.getElementById('fNumDoc').value          = '';
+  document.getElementById('fTelefono').value        = '';
+  document.getElementById('fEmail').value           = '';
+  document.getElementById('fDireccion').value       = '';
+  document.getElementById('fAcceso').value          = 'Cajero';
+  document.getElementById('fUsuario').value         = '';
+  document.getElementById('fPassword').value        = '';
+  document.getElementById('fPasswordConf').value    = '';
+  document.getElementById('lblPassObligatorio').style.display = '';
+  document.getElementById('msgPass').textContent    = '';
+  document.getElementById('grpEstado').style.display = '';
+  document.getElementById('msgEstado').textContent  = '';
+  setEstado(true);
+  document.getElementById('modal').classList.add('show');
+}
+
+function editarBtn(btn) {
+  esEdicion = true;
+  var esMiCuenta = parseInt(btn.dataset.id) === miId;
+  document.getElementById('modalTitulo').innerHTML  = '<i class="bi bi-pencil"></i> Editar trabajador';
+  document.getElementById('hId').value              = btn.dataset.id;
+  document.getElementById('fNombre').value          = btn.dataset.nombre;
+  document.getElementById('fApellidos').value       = btn.dataset.apellidos;
+  document.getElementById('fSexo').value            = btn.dataset.sexo;
+  document.getElementById('fFechaNac').value        = btn.dataset.fechanac;
+  document.getElementById('fNumDoc').value          = btn.dataset.numdoc;
+  document.getElementById('fTelefono').value        = btn.dataset.telefono;
+  document.getElementById('fEmail').value           = btn.dataset.email;
+  document.getElementById('fDireccion').value       = btn.dataset.direccion;
+  document.getElementById('fAcceso').value          = btn.dataset.acceso;
+  document.getElementById('fUsuario').value         = btn.dataset.usuario;
+  document.getElementById('fPassword').value        = '';
+  document.getElementById('fPasswordConf').value    = '';
+  document.getElementById('lblPassObligatorio').style.display = 'none';
+  document.getElementById('msgPass').textContent    = 'Deja en blanco para no cambiar la contraseña.';
+  document.getElementById('msgPass').style.color    = 'var(--texto-sec)';
+
+  // Si es mi propia cuenta: bloquear rol y estado
+  if (esMiCuenta) {
+    document.getElementById('fAcceso').disabled     = true;
+    document.getElementById('fEstado').disabled     = true;
+    document.getElementById('grpEstado').style.opacity = '0.5';
+    document.getElementById('msgEstado').textContent = 'No puedes cambiar tu propio rol ni desactivarte.';
+  } else {
+    document.getElementById('fAcceso').disabled     = false;
+    document.getElementById('fEstado').disabled     = false;
+    document.getElementById('grpEstado').style.opacity = '1';
+    document.getElementById('msgEstado').textContent = '';
+  }
+
+  setEstado(btn.dataset.estado === 'true');
+  document.getElementById('modal').classList.add('show');
+}
+
+function buscar(texto) {
+  var t = texto.toLowerCase();
+  document.querySelectorAll('#tabla tbody tr').forEach(function(f) {
+    f.style.display = f.textContent.toLowerCase().includes(t) ? '' : 'none';
+  });
+}
+</script>
+}

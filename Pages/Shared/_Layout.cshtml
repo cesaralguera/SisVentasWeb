@@ -23,18 +23,24 @@
         <i class="bi bi-grid-1x2"></i> Dashboard
       </a>
 
-      <div class="nav-section">Almacén</div>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Articulos"?"active":"")" href="/Articulos">
-        <i class="bi bi-box-seam"></i> Artículos
-      </a>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Categorias"?"active":"")" href="/Categorias">
-        <i class="bi bi-tags"></i> Categorías
-      </a>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Presentaciones"?"active":"")" href="/Presentaciones">
-        <i class="bi bi-layers"></i> Presentaciones
-      </a>
+@if (User.IsInRole("Administrador"))
+      {
+        <div class="nav-section">Almacén</div>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Articulos"?"active":"")" href="/Articulos">
+          <i class="bi bi-box-seam"></i> Artículos
+        </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Categorias"?"active":"")" href="/Categorias">
+          <i class="bi bi-tags"></i> Categorías
+        </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Presentaciones"?"active":"")" href="/Presentaciones">
+          <i class="bi bi-layers"></i> Presentaciones
+        </a>
+      }
 
       <div class="nav-section">Ventas</div>
+      <a class="nav-item @(ViewData["Active"]?.ToString()=="Caja"?"active":"")" href="/Caja">
+        <i class="bi bi-safe"></i> Caja
+      </a>
       <a class="nav-item @(ViewData["Active"]?.ToString()=="Ventas"?"active":"")" href="/Ventas">
         <i class="bi bi-receipt"></i> Ventas
       </a>
@@ -42,21 +48,40 @@
         <i class="bi bi-people"></i> Clientes
       </a>
 
-      <div class="nav-section">Compras</div>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Ingresos"?"active":"")" href="/Ingresos">
-        <i class="bi bi-cart-plus"></i> Ingresos
-      </a>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Proveedores"?"active":"")" href="/Proveedores">
-        <i class="bi bi-truck"></i> Proveedores
-      </a>
+@if (User.IsInRole("Administrador"))
+      {
+        <div class="nav-section">Compras</div>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Ingresos"?"active":"")" href="/Ingresos">
+          <i class="bi bi-cart-plus"></i> Ingresos
+        </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Proveedores"?"active":"")" href="/Proveedores">
+          <i class="bi bi-truck"></i> Proveedores
+        </a>
 
-      <div class="nav-section">Administración</div>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Trabajadores"?"active":"")" href="/Trabajadores">
-        <i class="bi bi-person-badge"></i> Trabajadores
-      </a>
-      <a class="nav-item @(ViewData["Active"]?.ToString()=="Consultas"?"active":"")" href="/Consultas">
-        <i class="bi bi-bar-chart-line"></i> Consultas
-      </a>
+        <div class="nav-section">Administración</div>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Numeracion"?"active":"")" href="/Numeracion">
+          <i class="bi bi-123"></i> Numeraciones
+        </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Empresa"?"active":"")" href="/Empresa">
+          <i class="bi bi-building"></i> Mi Empresa
+        </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Trabajadores"?"active":"")" href="/Trabajadores">
+          <i class="bi bi-person-badge"></i> Trabajadores
+        </a>
+        <div class="nav-section">Reportes</div>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Consultas"?"active":"")" href="/Consultas">
+          <i class="bi bi-bar-chart-line"></i> Consultas y Reportes
+        </a>
+      }
+
+      @* Reportes para Cajero (Administrador ya lo ve arriba en su seccion) *@
+      @if (!User.IsInRole("Administrador"))
+      {
+        <div class="nav-section">Reportes</div>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Consultas"?"active":"")" href="/Consultas">
+          <i class="bi bi-bar-chart-line"></i> Consultas y Reportes
+        </a>
+      }
     </nav>
     <div class="sidebar-footer">
       <strong>@User.FindFirst("Nombre")?.Value @User.FindFirst("Apellidos")?.Value</strong>
@@ -86,5 +111,31 @@ else
 }
 
 @RenderSection("Scripts", required: false)
+<script>
+// Convierte a mayusculas el valor real de todos los inputs/textareas
+// al escribir, excepto email y password (para que se guarden en mayuscula en BD).
+(function () {
+  function aplicarMayusculas(el) {
+    var tipo = (el.type || '').toLowerCase();
+    if (tipo === 'email' || tipo === 'password') return;
+    var pos = el.selectionStart;
+    el.value = el.value.toUpperCase();
+    try { el.setSelectionRange(pos, pos); } catch (e) {}
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      aplicarMayusculas(el);
+    }
+  });
+  // Aplicar tambien al pegar texto
+  document.addEventListener('paste', function (e) {
+    var el = e.target;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      setTimeout(function () { aplicarMayusculas(el); }, 0);
+    }
+  });
+})();
+</script>
 </body>
 </html>

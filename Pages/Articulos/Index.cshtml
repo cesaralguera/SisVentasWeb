@@ -33,7 +33,7 @@
     </div>
     <div>
       <div class="metric-num">@Model.StockBajo</div>
-      <div class="metric-lbl">Stock bajo (&lt;5)</div>
+      <div class="metric-lbl">Stock bajo</div>
     </div>
   </div>
   <div class="metric-card">
@@ -49,23 +49,39 @@
 
 <div class="card">
   <div class="card-header-bar">
-    <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <div class="search-bar">
         <i class="bi bi-search"></i>
         <input type="text" placeholder="Buscar artículo..." oninput="buscar(this.value)"/>
       </div>
-      <!-- Filtro por stock -->
       <select class="form-control" style="width:160px;padding:7px 12px" onchange="filtrarStock(this.value)">
         <option value="todos">Todos</option>
         <option value="con-stock">Con stock</option>
         <option value="bajo">Stock bajo</option>
         <option value="sin-stock">Sin stock</option>
       </select>
+      <select class="form-control" style="width:150px;padding:7px 12px" onchange="filtrarEstado(this.value)">
+        <option value="activo">Solo activos</option>
+        <option value="inactivo">Solo inactivos</option>
+        <option value="todos">Todos</option>
+      </select>
     </div>
     <button class="btn-primary" onclick="abrirModal()">
       <i class="bi bi-plus-lg"></i> Nuevo artículo
     </button>
   </div>
+
+  <!-- Breadcrumb filtro activo -->
+  @if (Model.FiltroNombre != null)
+  {
+    <div style="padding:8px 20px;background:#EEF2FF;border-bottom:1px solid #E0E7FF;font-size:13px;display:flex;align-items:center;gap:10px">
+      <i class="bi bi-funnel-fill" style="color:var(--morado)"></i>
+      <span>Filtrando por: <strong>@Model.FiltroNombre</strong></span>
+      <a href="/Articulos" style="color:var(--morado);font-weight:600;text-decoration:none">
+        <i class="bi bi-x-circle"></i> Quitar filtro
+      </a>
+    </div>
+  }
 
   <div class="table-wrap">
     <table class="siif-table" id="tablaArticulos">
@@ -75,38 +91,66 @@
           <th>Nombre</th>
           <th>Categoría</th>
           <th>Presentación</th>
+          <th>Precio venta</th>
           <th>Stock actual</th>
+          <th>Stock mín.</th>
           <th>Ingresado</th>
           <th>Vendido</th>
+          <th>Estado</th>
           <th>Acciones</th>
         </tr>
       </thead>
       <tbody>
         @foreach (System.Data.DataRow row in Model.ArticulosConStock.Rows)
         {
-          var stockActual  = row.Table.Columns.Contains("Cantidad_Stock")  && row["Cantidad_Stock"]  != DBNull.Value ? Convert.ToInt32(row["Cantidad_Stock"])  : 0;
-          var stockIngreso = row.Table.Columns.Contains("Cantidad_Ingreso") && row["Cantidad_Ingreso"] != DBNull.Value ? Convert.ToInt32(row["Cantidad_Ingreso"]) : 0;
-          var stockVenta   = row.Table.Columns.Contains("Cantidad_Venta")   && row["Cantidad_Venta"]   != DBNull.Value ? Convert.ToInt32(row["Cantidad_Venta"])   : 0;
-          var badgeClass   = stockActual == 0 ? "badge-danger" : stockActual < 5 ? "badge-warning" : "badge-success";
-          var stockTag     = stockActual == 0 ? "sin-stock" : stockActual < 5 ? "bajo" : "con-stock";
-          <tr data-stock="@stockTag">
-            <td><span class="badge badge-info">@row["codigo"]</span></td>
-            <td><strong>@row["nombre"]</strong></td>
-            <td>@row["Categoria"]</td>
-            <td>@(row.Table.Columns.Contains("PRESENTACION") ? row["PRESENTACION"] : "-")</td>
-            <td>
-              <span class="badge @badgeClass">@stockActual</span>
+          var stockActual  = row["Cantidad_Stock"]  != DBNull.Value ? Convert.ToInt32(row["Cantidad_Stock"])  : 0;
+          var stockIngreso = row["Cantidad_Ingreso"] != DBNull.Value ? Convert.ToInt32(row["Cantidad_Ingreso"]) : 0;
+          var stockVenta   = row["Cantidad_Venta"]   != DBNull.Value ? Convert.ToInt32(row["Cantidad_Venta"])   : 0;
+          var precioCompra = row["precio_compra"] != DBNull.Value ? Convert.ToDecimal(row["precio_compra"]) : 0m;
+          var precioVenta  = row["precio_venta"]  != DBNull.Value ? Convert.ToDecimal(row["precio_venta"])  : 0m;
+          var stockMinimo  = row["stock_minimo"]  != DBNull.Value ? Convert.ToInt32(row["stock_minimo"])    : 5;
+          var estado       = row["estado"] != DBNull.Value && Convert.ToBoolean(row["estado"]);
+          var badgeStock   = stockActual == 0 ? "badge-danger" : stockActual <= stockMinimo ? "badge-warning" : "badge-success";
+          var badgeEstado  = estado ? "badge-success" : "badge-danger";
+          var stockTag     = stockActual == 0 ? "sin-stock" : stockActual <= stockMinimo ? "bajo" : "con-stock";
+          var estadoTag    = estado ? "activo" : "inactivo";
+          var pcompraSt    = precioCompra.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+          var pventaSt     = precioVenta.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+          var descArt      = row["descripcion"] != DBNull.Value ? row["descripcion"].ToString()! : "";
+          <tr data-stock="@stockTag" data-estado="@estadoTag" style="@(estado ? "" : "opacity:0.55")">
+            <td><span class="badge badge-info" style="font-family:monospace">@row["codigo"]</span></td>
+            <td><strong>@row["nombre"]</strong>
+              @if (!string.IsNullOrEmpty(descArt))
+              { <br/><small style="color:var(--texto-sec);font-size:11px">@descArt</small> }
             </td>
+            <td>@row["Categoria"]</td>
+            <td>@row["PRESENTACION"]</td>
+            <td style="font-weight:600">@(precioVenta > 0 ? "L. " + precioVenta.ToString("N2") : "-")</td>
+            <td><span class="badge @badgeStock">@stockActual</span></td>
+            <td style="color:var(--texto-sec);font-size:12px">@stockMinimo</td>
             <td style="color:var(--texto-sec)">@stockIngreso</td>
             <td style="color:var(--texto-sec)">@stockVenta</td>
-            <td>
+            <td><span class="badge @badgeEstado">@(estado ? "Activo" : "Inactivo")</span></td>
+            <td style="white-space:nowrap">
               <button class="btn-secondary btn-sm"
-                onclick="editarArticulo(@(row.Table.Columns.Contains("idarticulo") ? row["idarticulo"].ToString() : "0"),
-                  '@row["codigo"]','@row["nombre"]',
-                  '@(row.Table.Columns.Contains("descripcion") ? row["descripcion"] : "")',
-                  @(row.Table.Columns.Contains("idcategoria") ? row["idcategoria"].ToString() : "0"),
-                  @(row.Table.Columns.Contains("idpresentacion") ? row["idpresentacion"].ToString() : "0"))">
+                data-id="@row["idarticulo"]"
+                data-codigo="@row["codigo"]"
+                data-nombre="@row["nombre"]"
+                data-desc="@descArt"
+                data-cat="@row["idcategoria"]"
+                data-pres="@row["idpresentacion"]"
+                data-pcompra="@pcompraSt"
+                data-pventa="@pventaSt"
+                data-stockmin="@stockMinimo"
+                data-estado="@(estado ? "1" : "0")"
+                onclick="editarBtn(this)" title="Editar">
                 <i class="bi bi-pencil"></i>
+              </button>
+              <button class="btn-danger btn-sm"
+                data-id="@row["idarticulo"]"
+                data-nombre="@row["nombre"]"
+                onclick="eliminarBtn(this)" title="Eliminar">
+                <i class="bi bi-trash"></i>
               </button>
             </td>
           </tr>
@@ -118,6 +162,11 @@
     Total: <strong>@Model.ArticulosConStock.Rows.Count</strong> artículos
   </p>
 </div>
+
+<!-- Formulario oculto para eliminar -->
+<form id="formEliminar" method="post" asp-page-handler="Eliminar" style="display:none">
+  <input type="hidden" id="hEliminarId" name="id"/>
+</form>
 
 <!-- Modal Artículo -->
 <div class="modal-overlay" id="modalArticulo">
@@ -131,20 +180,23 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Código</label>
-          <input class="form-control" name="Codigo" id="fCodigo" required/>
+          <input class="form-control" id="fCodigo" readonly
+                 placeholder="Se asignará automáticamente"
+                 style="background:#F3F4F6;color:var(--texto-sec);font-family:monospace"/>
         </div>
         <div class="form-group">
-          <label class="form-label">Nombre</label>
-          <input class="form-control" name="Nombre" id="fNombre" required/>
+          <label class="form-label">Nombre <span style="color:#991B1B">*</span></label>
+          <input class="form-control" name="Nombre" id="fNombre" required maxlength="70"/>
         </div>
       </div>
       <div class="form-group">
         <label class="form-label">Descripción</label>
-        <input class="form-control" name="Descripcion" id="fDescripcion"/>
+        <input class="form-control" name="Descripcion" id="fDescripcion" maxlength="200"
+               placeholder="Marca, sabor, peso, etc."/>
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Categoría</label>
+          <label class="form-label">Categoría <span style="color:#991B1B">*</span></label>
           <select class="form-control" name="Idcategoria" id="fIdcategoria" required>
             <option value="">Seleccione...</option>
             @foreach (System.Data.DataRow c in Model.Categorias.Rows)
@@ -154,7 +206,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Presentación</label>
+          <label class="form-label">Presentación <span style="color:#991B1B">*</span></label>
           <select class="form-control" name="Idpresentacion" id="fIdpresentacion" required>
             <option value="">Seleccione...</option>
             @foreach (System.Data.DataRow p in Model.Presentaciones.Rows)
@@ -164,9 +216,67 @@
           </select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Código de barra</label>
-        <input class="form-control" name="Codbarra" id="fCodbarra"/>
+
+      <!-- Sección Precios -->
+      <div style="border:1px solid #E5E7EB;border-radius:10px;padding:14px 16px;margin-bottom:14px;background:#FAFAFA">
+        <div style="font-size:12px;font-weight:700;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">
+          <i class="bi bi-tag"></i> Precios
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Precio de compra (costo)</label>
+            <div style="position:relative">
+              <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--texto-sec);font-weight:600">L.</span>
+              <input class="form-control" name="PrecioCompra" id="fPrecioCompra"
+                     type="number" min="0" step="0.01" value="0"
+                     style="padding-left:28px" oninput="calcularDesdeCompra()"/>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Margen de ganancia</label>
+            <div style="position:relative">
+              <input class="form-control" id="fMargen"
+                     type="number" min="0" step="0.01" value="0"
+                     style="padding-right:32px" oninput="calcularDesdeMargen()"/>
+              <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--texto-sec);font-weight:600">%</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Precio de venta</label>
+            <div style="position:relative">
+              <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--texto-sec);font-weight:600">L.</span>
+              <input class="form-control" name="PrecioVenta" id="fPrecioVenta"
+                     type="number" min="0" step="0.01" value="0"
+                     style="padding-left:28px" oninput="calcularDesdeVenta()"/>
+            </div>
+          </div>
+        </div>
+        <div id="infoGanancia" style="font-size:13px;color:var(--texto-sec);margin-top:4px;display:none">
+          Ganancia por unidad: <strong id="lblGanancia"></strong>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Código de barra</label>
+          <input class="form-control" name="Codbarra" id="fCodbarra" maxlength="50"
+                 placeholder="EAN-13, EAN-8, etc."/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Stock mínimo</label>
+          <input class="form-control" name="StockMinimo" id="fStockMinimo" type="number" min="0" value="5"/>
+        </div>
+        <div class="form-group" style="display:flex;flex-direction:column;justify-content:flex-end">
+          <label class="form-label">Estado</label>
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 0">
+            <label class="toggle-switch">
+              <input type="checkbox" name="Estado" id="fEstado" value="true"/>
+              <span class="toggle-slider"></span>
+            </label>
+            <span id="fEstadoLabel" style="font-size:14px;font-weight:600">Activo</span>
+          </div>
+          <input type="hidden" name="Estado" value="false"/>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
@@ -178,38 +288,123 @@
 
 @section Scripts {
 <script>
+var _filtroStock  = 'todos';
+var _filtroEstado = 'activo';
+
+// ---- Modal ----
 function abrirModal(esEdicion) {
   if (!esEdicion) {
-    document.getElementById('modalTitulo').textContent = 'Nuevo artículo';
-    document.getElementById('hIdarticulo').value = '';
-    document.getElementById('fCodigo').value = '';
-    document.getElementById('fNombre').value = '';
-    document.getElementById('fDescripcion').value = '';
-    document.getElementById('fIdcategoria').value = '';
-    document.getElementById('fIdpresentacion').value = '';
-    document.getElementById('fCodbarra').value = '';
+    document.getElementById('modalTitulo').textContent   = 'Nuevo artículo';
+    document.getElementById('hIdarticulo').value         = '';
+    document.getElementById('fCodigo').value             = '';
+    document.getElementById('fCodigo').placeholder       = 'Se asignará automáticamente';
+    document.getElementById('fNombre').value             = '';
+    document.getElementById('fDescripcion').value        = '';
+    document.getElementById('fIdcategoria').value        = '';
+    document.getElementById('fIdpresentacion').value     = '';
+    document.getElementById('fCodbarra').value           = '';
+    document.getElementById('fPrecioCompra').value       = '0';
+    document.getElementById('fMargen').value             = '0';
+    document.getElementById('fPrecioVenta').value        = '0';
+    document.getElementById('infoGanancia').style.display = 'none';
+    document.getElementById('fStockMinimo').value        = '5';
+    setToggle(true);
   }
   document.getElementById('modalArticulo').classList.add('show');
 }
 function cerrarModal() { document.getElementById('modalArticulo').classList.remove('show'); }
-function editarArticulo(id, codigo, nombre, desc, idcat, idpres) {
-  document.getElementById('modalTitulo').textContent = 'Editar artículo';
-  document.getElementById('hIdarticulo').value = id;
-  document.getElementById('fCodigo').value = codigo;
-  document.getElementById('fNombre').value = nombre;
-  document.getElementById('fDescripcion').value = desc;
-  document.getElementById('fIdcategoria').value = idcat;
-  document.getElementById('fIdpresentacion').value = idpres;
+
+// Editar usando data attributes (evita inyección por apóstrofes en nombres)
+function editarBtn(btn) {
+  var d = btn.dataset;
+  document.getElementById('modalTitulo').textContent    = 'Editar artículo';
+  document.getElementById('hIdarticulo').value          = d.id;
+  document.getElementById('fCodigo').value              = d.codigo;
+  document.getElementById('fCodigo').placeholder        = '';
+  document.getElementById('fNombre').value              = d.nombre;
+  document.getElementById('fDescripcion').value         = d.desc;
+  document.getElementById('fIdcategoria').value         = d.cat;
+  document.getElementById('fIdpresentacion').value      = d.pres;
+  document.getElementById('fPrecioCompra').value        = d.pcompra;
+  document.getElementById('fPrecioVenta').value         = d.pventa;
+  document.getElementById('fStockMinimo').value         = d.stockmin;
+  recalcularMargen();
+  setToggle(d.estado === '1');
   abrirModal(true);
 }
-function buscar(texto) {
-  document.querySelectorAll('#tablaArticulos tbody tr').forEach(f =>
-    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+
+// Eliminar con confirmación
+function eliminarBtn(btn) {
+  if (confirm('¿Eliminar "' + btn.dataset.nombre + '"?\nEsta acción no se puede deshacer.')) {
+    document.getElementById('hEliminarId').value = btn.dataset.id;
+    document.getElementById('formEliminar').submit();
+  }
 }
-function filtrarStock(valor) {
-  document.querySelectorAll('#tablaArticulos tbody tr').forEach(f => {
-    f.style.display = (valor === 'todos' || f.dataset.stock === valor) ? '' : 'none';
+
+function setToggle(activo) {
+  var chk = document.getElementById('fEstado');
+  var lbl = document.getElementById('fEstadoLabel');
+  chk.checked     = activo;
+  lbl.textContent = activo ? 'Activo' : 'Inactivo';
+  lbl.style.color = activo ? 'var(--color-success,#065F46)' : 'var(--color-danger,#991B1B)';
+}
+document.getElementById('fEstado').addEventListener('change', function() { setToggle(this.checked); });
+
+// ---- Cálculo de precios ----
+function mostrarGanancia(compra, venta) {
+  var ganancia = venta - compra;
+  var info = document.getElementById('infoGanancia');
+  if (compra > 0 && venta > 0) {
+    info.style.display = 'block';
+    var lbl = document.getElementById('lblGanancia');
+    lbl.textContent = 'L. ' + ganancia.toFixed(2) + (ganancia < 0 ? ' ⚠ vendiendo por debajo del costo' : '');
+    lbl.style.color = ganancia < 0 ? '#991B1B' : '#065F46';
+  } else {
+    info.style.display = 'none';
+  }
+}
+function calcularDesdeCompra() {
+  var compra = parseFloat(document.getElementById('fPrecioCompra').value) || 0;
+  var margen = parseFloat(document.getElementById('fMargen').value)       || 0;
+  var venta  = compra > 0 ? +(compra * (1 + margen / 100)).toFixed(2) : 0;
+  document.getElementById('fPrecioVenta').value = venta;
+  mostrarGanancia(compra, venta);
+}
+function calcularDesdeMargen() { calcularDesdeCompra(); }
+function calcularDesdeVenta() {
+  var compra = parseFloat(document.getElementById('fPrecioCompra').value) || 0;
+  var venta  = parseFloat(document.getElementById('fPrecioVenta').value)  || 0;
+  var margen = compra > 0 ? +(((venta - compra) / compra) * 100).toFixed(2) : 0;
+  document.getElementById('fMargen').value = margen;
+  mostrarGanancia(compra, venta);
+}
+function recalcularMargen() {
+  var compra = parseFloat(document.getElementById('fPrecioCompra').value) || 0;
+  var venta  = parseFloat(document.getElementById('fPrecioVenta').value)  || 0;
+  var margen = compra > 0 ? +(((venta - compra) / compra) * 100).toFixed(2) : 0;
+  document.getElementById('fMargen').value = margen;
+  mostrarGanancia(compra, venta);
+}
+
+// ---- Filtros ----
+function aplicarFiltros() {
+  document.querySelectorAll('#tablaArticulos tbody tr').forEach(function(f) {
+    var okStock  = _filtroStock  === 'todos' || f.dataset.stock  === _filtroStock;
+    var okEstado = _filtroEstado === 'todos' || f.dataset.estado === _filtroEstado;
+    f.style.display = (okStock && okEstado) ? '' : 'none';
   });
 }
+function buscar(texto) {
+  document.querySelectorAll('#tablaArticulos tbody tr').forEach(function(f) {
+    var okTexto  = f.textContent.toLowerCase().includes(texto.toLowerCase());
+    var okStock  = _filtroStock  === 'todos' || f.dataset.stock  === _filtroStock;
+    var okEstado = _filtroEstado === 'todos' || f.dataset.estado === _filtroEstado;
+    f.style.display = (okTexto && okStock && okEstado) ? '' : 'none';
+  });
+}
+function filtrarStock(valor)  { _filtroStock  = valor; aplicarFiltros(); }
+function filtrarEstado(valor) { _filtroEstado = valor; aplicarFiltros(); }
+
+document.addEventListener('DOMContentLoaded', function() { aplicarFiltros(); });
 </script>
 }

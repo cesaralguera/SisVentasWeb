@@ -2,42 +2,109 @@
 @model SisVentasWeb.Pages.Dashboard.IndexModel
 @{ Layout = "_Layout"; ViewData["Title"] = "Dashboard"; ViewData["Active"] = "Dashboard"; }
 
-<div class="metric-grid">
+@{
+  var tendencia = Model.MontoAyer > 0
+      ? ((Model.MontoHoy - Model.MontoAyer) / Model.MontoAyer * 100)
+      : (Model.MontoHoy > 0 ? 100m : 0m);
+  var tendClass = tendencia >= 0 ? "color:#27ae60" : "color:#e74c3c";
+  var tendIcon  = tendencia >= 0 ? "bi-arrow-up-right" : "bi-arrow-down-right";
+}
+
+<!-- KPIs del día -->
+<div style="margin-bottom:8px;font-size:12px;color:var(--texto-sec);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">
+  <i class="bi bi-calendar-check"></i> Indicadores de hoy — @DateTime.Today.ToString("dddd dd/MM/yyyy")
+</div>
+<div class="metric-grid" style="margin-bottom:24px;">
+  <div class="metric-card" style="border-left:4px solid var(--morado);">
+    <div class="metric-icon"><i class="bi bi-receipt-cutoff"></i></div>
+    <div>
+      <div class="metric-num">@Model.VentasHoy</div>
+      <div class="metric-lbl">Ventas hoy</div>
+      <div style="font-size:11px;color:var(--texto-sec)">Ayer: @Model.VentasAyer</div>
+    </div>
+  </div>
+  <div class="metric-card" style="border-left:4px solid #27ae60;">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46;"><i class="bi bi-cash-stack"></i></div>
+    <div>
+      <div class="metric-num" style="font-size:1.4rem;">L @string.Format("{0:N2}", Model.MontoHoy)</div>
+      <div class="metric-lbl">Facturado hoy</div>
+      <div style="font-size:11px;">
+        <span style="@tendClass"><i class="bi @tendIcon"></i> @Math.Abs(tendencia).ToString("0.0")% vs ayer</span>
+      </div>
+    </div>
+  </div>
+  <div class="metric-card" style="border-left:4px solid #f39c12;">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E;"><i class="bi bi-percent"></i></div>
+    <div>
+      <div class="metric-num" style="font-size:1.4rem;">L @string.Format("{0:N2}", Model.IsvHoy)</div>
+      <div class="metric-lbl">ISV 15% recaudado hoy</div>
+      <div style="font-size:11px;color:var(--texto-sec)">Ayer: L @string.Format("{0:N2}", Model.MontoAyer)</div>
+    </div>
+  </div>
+  @if (User.IsInRole("Administrador"))
+  {
+  <div class="metric-card" style="border-left:4px solid @(Model.StockCriticoCount > 0 ? "#e74c3c" : "#27ae60");">
+    <div class="metric-icon" style="background:@(Model.StockCriticoCount > 0 ? "#FEE2E2" : "#D1FAE5");color:@(Model.StockCriticoCount > 0 ? "#991B1B" : "#065F46");">
+      <i class="bi bi-exclamation-triangle@(Model.StockCriticoCount > 0 ? "-fill" : "")"></i>
+    </div>
+    <div>
+      <div class="metric-num" style="color:@(Model.StockCriticoCount > 0 ? "#e74c3c" : "#27ae60")">@Model.StockCriticoCount</div>
+      <div class="metric-lbl">Artículos stock crítico</div>
+      <div style="font-size:11px;">
+        @if (Model.StockCriticoCount > 0)
+        { <a href="/Consultas?tab=stockcrit" style="color:#e74c3c;font-weight:600;">Ver reporte →</a> }
+        else
+        { <span style="color:#27ae60">Todo en orden</span> }
+      </div>
+    </div>
+  </div>
+  }
+</div>
+
+<!-- Contadores históricos -->
+<div style="margin-bottom:8px;font-size:12px;color:var(--texto-sec);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">
+  <i class="bi bi-database"></i> Totales acumulados
+</div>
+<div class="metric-grid" style="margin-bottom:24px;">
   <div class="metric-card">
     <div class="metric-icon"><i class="bi bi-box-seam"></i></div>
     <div>
       <div class="metric-num">@Model.TotalArticulos</div>
-      <div class="metric-lbl">Artículos</div>
+      <div class="metric-lbl">Artículos en catálogo</div>
     </div>
   </div>
   <div class="metric-card">
     <div class="metric-icon" style="background:#D1FAE5;color:#065F46;"><i class="bi bi-people"></i></div>
     <div>
       <div class="metric-num">@Model.TotalClientes</div>
-      <div class="metric-lbl">Clientes</div>
+      <div class="metric-lbl">Clientes registrados</div>
     </div>
   </div>
   <div class="metric-card">
     <div class="metric-icon" style="background:#FEF3C7;color:#92400E;"><i class="bi bi-receipt"></i></div>
     <div>
       <div class="metric-num">@Model.TotalVentas</div>
-      <div class="metric-lbl">Ventas registradas</div>
+      <div class="metric-lbl">Facturas emitidas</div>
     </div>
   </div>
+  @if (User.IsInRole("Administrador"))
+  {
   <div class="metric-card">
     <div class="metric-icon" style="background:#FEE2E2;color:#991B1B;"><i class="bi bi-cart-plus"></i></div>
     <div>
       <div class="metric-num">@Model.TotalIngresos</div>
-      <div class="metric-lbl">Ingresos registrados</div>
+      <div class="metric-lbl">Órdenes de compra</div>
     </div>
   </div>
+  }
 </div>
 
+<!-- Tablas -->
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
   <div class="card">
     <div class="card-header-bar">
       <span class="card-title"><i class="bi bi-bar-chart-line" style="color:var(--morado)"></i> Stock por artículo</span>
-      <a href="/Articulos" class="btn-secondary btn-sm">Ver todos</a>
+      <a href="/Consultas?tab=stock" class="btn-secondary btn-sm">Ver reporte</a>
     </div>
     <div class="table-wrap">
       <table class="siif-table">
@@ -45,11 +112,13 @@
         <tbody>
           @foreach (System.Data.DataRow row in Model.Stock.Rows)
           {
+            var st = Convert.ToInt32(row["Cantidad_Stock"]);
+            var sc = st == 0 ? "badge-danger" : st < 5 ? "badge-warning" : "badge-success";
             <tr>
               <td>@row["nombre"]</td>
               <td><span class="badge badge-info">@row["Categoria"]</span></td>
-              <td><strong>@row["Cantidad_Stock"]</strong></td>
-              <td>@row["Cantidad_Venta"]</td>
+              <td><span class="badge @sc">@st</span></td>
+              <td style="color:var(--texto-sec)">@row["Cantidad_Venta"]</td>
             </tr>
           }
         </tbody>
@@ -59,20 +128,27 @@
 
   <div class="card">
     <div class="card-header-bar">
-      <span class="card-title"><i class="bi bi-receipt" style="color:var(--morado)"></i> Últimas ventas</span>
-      <a href="/Ventas" class="btn-secondary btn-sm">Ver todas</a>
+      <span class="card-title"><i class="bi bi-receipt" style="color:var(--morado)"></i> Últimas 10 ventas</span>
+      <a href="/Ventas" class="btn-secondary btn-sm">POS</a>
     </div>
     <div class="table-wrap">
       <table class="siif-table">
-        <thead><tr><th>#</th><th>Cliente</th><th>Fecha</th><th>Total</th></tr></thead>
+        <thead><tr><th>Factura</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th></tr></thead>
         <tbody>
           @foreach (System.Data.DataRow row in Model.UltimasVentas.Rows)
           {
-            <tr>
-              <td>@row["idventa"]</td>
-              <td>@row["Cliente"]</td>
-              <td>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yy")</td>
-              <td><strong>L @string.Format("{0:N2}", row["Total"])</strong></td>
+            var esAnulada = row["estado"].ToString() == "ANULADA";
+            <tr style="@(esAnulada?"opacity:.5;text-decoration:line-through":"")">
+              <td><strong>@row["numero_factura"]</strong></td>
+              <td style="font-size:12px;">@row["nombre_cliente"]</td>
+              <td style="font-size:11px;color:var(--texto-sec)">@Convert.ToDateTime(row["fecha"]).ToString("dd/MM HH:mm")</td>
+              <td><strong style="color:var(--morado)">L @string.Format("{0:N2}", row["total"])</strong></td>
+              <td>
+                @if (esAnulada)
+                { <span class="badge badge-danger">Anulada</span> }
+                else
+                { <span class="badge badge-success">Activa</span> }
+              </td>
             </tr>
           }
         </tbody>

@@ -1,0 +1,270 @@
+@page "/Proveedores"
+@model SisVentasWeb.Pages.Proveedores.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Proveedores"; ViewData["Active"] = "Proveedores"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    <i class="bi @(TempData["EsError"] as bool? == true ? "bi-x-circle" : "bi-check-circle")"></i>
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Métricas -->
+<div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-truck"></i></div>
+    <div>
+      <div class="metric-num">@Model.Proveedores.Rows.Count</div>
+      <div class="metric-lbl">Total proveedores</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-check-circle"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalActivos</div>
+      <div class="metric-lbl">Activos</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-cart-plus"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalIngresos</div>
+      <div class="metric-lbl">Órdenes de compra</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#EDE9FE;color:#6D28D9"><i class="bi bi-currency-dollar"></i></div>
+    <div>
+      <div class="metric-num">L @string.Format("{0:N0}", Model.MontoTotal)</div>
+      <div class="metric-lbl">Total comprado</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-bar">
+    <div class="search-bar" style="flex:1;max-width:360px">
+      <i class="bi bi-search"></i>
+      <input type="text" id="busqueda" placeholder="Buscar por nombre, código, RTN, teléfono..."
+             oninput="buscar(this.value)" autocomplete="off"/>
+    </div>
+    <button class="btn-primary" onclick="abrirModalNuevo()">
+      <i class="bi bi-plus-lg"></i> Nuevo proveedor
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="siif-table" id="tabla">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Razón social</th>
+          <th>RTN</th>
+          <th>Contacto</th>
+          <th>Teléfono</th>
+          <th>Compras</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Proveedores.Rows)
+        {
+          var activo   = row["estado"] != DBNull.Value && Convert.ToBoolean(row["estado"]);
+          var ingresos = Convert.ToInt32(row["total_ingresos"]);
+          var monto    = Convert.ToDecimal(row["monto_total"]);
+          <tr>
+            <td><span class="badge badge-info" style="font-family:monospace">@row["codigo"]</span></td>
+            <td>
+              <strong>@row["razon_social"]</strong>
+              @if (row["email"].ToString() != "")
+              {
+                <div style="font-size:11px;color:var(--texto-sec)">@row["email"]</div>
+              }
+            </td>
+            <td style="font-size:12px;color:var(--texto-sec);font-family:monospace">
+              @(row["rtn"].ToString() != "" ? row["rtn"].ToString() : "—")
+            </td>
+            <td style="font-size:13px">
+              @(row["contacto"].ToString() != "" ? row["contacto"] : "—")
+            </td>
+            <td>@row["telefono"]</td>
+            <td>
+              @if (ingresos > 0)
+              {
+                <span class="badge badge-success">@ingresos ingr.</span>
+                <div style="font-size:11px;color:var(--morado);font-weight:600">L @monto.ToString("N2")</div>
+              }
+              else
+              {
+                <span style="color:var(--texto-sec);font-size:12px">Sin compras</span>
+              }
+            </td>
+            <td>
+              <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:12px">
+                @(activo ? "Activo" : "Inactivo")
+              </span>
+            </td>
+            <td>
+              <button type="button" class="btn-secondary btn-sm"
+                data-id="@row["idproveedor"]"
+                data-razonsocial="@row["razon_social"]"
+                data-rtn="@row["rtn"]"
+                data-tipodoc="@row["tipo_documento"]"
+                data-numdoc="@row["num_documento"]"
+                data-contacto="@row["contacto"]"
+                data-direccion="@row["direccion"]"
+                data-telefono="@row["telefono"]"
+                data-email="@row["email"]"
+                data-estado="@activo.ToString().ToLower()"
+                onclick="editarBtn(this)">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="post" asp-page-handler="Eliminar" style="display:inline"
+                    onsubmit="return confirm('¿Eliminar este proveedor?\n\nSolo es posible si no tiene ingresos registrados.')">
+                <input type="hidden" name="id" value="@row["idproveedor"]"/>
+                <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══ MODAL NUEVO / EDITAR ═══ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box" style="max-width:620px">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitulo"><i class="bi bi-truck"></i> Nuevo proveedor</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="Idproveedor" id="hId" value="0"/>
+
+      <div class="form-group">
+        <label class="form-label">Razón social <span style="color:red">*</span></label>
+        <input class="form-control" name="RazonSocial" id="fRazonSocial" required
+               placeholder="Nombre comercial o empresa"/>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">RTN
+          <span style="font-size:11px;color:var(--texto-sec)">— número fiscal para facturación, 14 dígitos sin guiones</span>
+        </label>
+        <input class="form-control" name="Rtn" id="fRtn"
+               placeholder="08011999123456" maxlength="14"
+               oninput="this.value=this.value.replace(/\D/g,'').substring(0,14)"/>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Tipo documento</label>
+          <select class="form-control" name="TipoDocumento" id="fTipoDoc">
+            <option value="">Sin especificar</option>
+            <option value="RTN">RTN</option>
+            <option value="Identidad">Tarjeta de Identidad</option>
+            <option value="Pasaporte">Pasaporte</option>
+            <option value="RNE">RNE (Extranjero)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Número de documento</label>
+          <input class="form-control" name="NumDocumento" id="fNumDoc"
+                 placeholder="0000-0000-00000"/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Persona de contacto</label>
+        <input class="form-control" name="Contacto" id="fContacto"
+               placeholder="Nombre del vendedor o ejecutivo de cuenta"/>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Dirección</label>
+        <input class="form-control" name="Direccion" id="fDireccion"
+               placeholder="Col. Kennedy, Tegucigalpa, MDC"/>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Teléfono</label>
+          <input class="form-control" name="Telefono" id="fTelefono" placeholder="9999-9999"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" type="email" name="Email" id="fEmail"/>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstado" value="true" checked/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLbl" style="font-size:14px;font-weight:600;color:var(--color-success,#065F46)">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar proveedor</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
+
+function abrirModalNuevo() {
+  document.getElementById('modalTitulo').innerHTML = '<i class="bi bi-truck"></i> Nuevo proveedor';
+  document.getElementById('hId').value         = '0';
+  document.getElementById('fRazonSocial').value = '';
+  document.getElementById('fRtn').value         = '';
+  document.getElementById('fTipoDoc').value     = '';
+  document.getElementById('fNumDoc').value      = '';
+  document.getElementById('fContacto').value    = '';
+  document.getElementById('fDireccion').value   = '';
+  document.getElementById('fTelefono').value    = '';
+  document.getElementById('fEmail').value       = '';
+  setEstado(true);
+  document.getElementById('modal').classList.add('show');
+}
+
+function editarBtn(btn) {
+  document.getElementById('modalTitulo').innerHTML = '<i class="bi bi-pencil"></i> Editar proveedor';
+  document.getElementById('hId').value         = btn.dataset.id;
+  document.getElementById('fRazonSocial').value = btn.dataset.razonsocial;
+  document.getElementById('fRtn').value         = btn.dataset.rtn;
+  document.getElementById('fTipoDoc').value     = btn.dataset.tipodoc;
+  document.getElementById('fNumDoc').value      = btn.dataset.numdoc;
+  document.getElementById('fContacto').value    = btn.dataset.contacto;
+  document.getElementById('fDireccion').value   = btn.dataset.direccion;
+  document.getElementById('fTelefono').value    = btn.dataset.telefono;
+  document.getElementById('fEmail').value       = btn.dataset.email;
+  setEstado(btn.dataset.estado === 'true');
+  document.getElementById('modal').classList.add('show');
+}
+
+function setEstado(activo) {
+  var chk = document.getElementById('fEstado');
+  var lbl = document.getElementById('fEstadoLbl');
+  chk.checked     = activo;
+  lbl.textContent = activo ? 'Activo' : 'Inactivo';
+  lbl.style.color = activo ? 'var(--color-success,#065F46)' : 'var(--color-danger,#991B1B)';
+}
+document.getElementById('fEstado').addEventListener('change', function() { setEstado(this.checked); });
+
+function buscar(texto) {
+  var t = texto.toLowerCase();
+  document.querySelectorAll('#tabla tbody tr').forEach(function(f) {
+    f.style.display = f.textContent.toLowerCase().includes(t) ? '' : 'none';
+  });
+}
+</script>
+}

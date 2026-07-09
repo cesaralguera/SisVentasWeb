@@ -1,0 +1,387 @@
+@page "/Ventas/Historial"
+@model SisVentasWeb.Pages.Ventas.HistorialModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Historial de Ventas"; ViewData["Active"] = "Ventas"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Métricas -->
+<div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-calendar-check"></i></div>
+    <div>
+      <div class="metric-num">@Model.CantidadHoy</div>
+      <div class="metric-lbl">Ventas hoy</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-currency-dollar"></i></div>
+    <div>
+      <div class="metric-num">L. @Model.TotalHoy.ToString("N2")</div>
+      <div class="metric-lbl">Total hoy</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#EEF2FF;color:#4F46E5"><i class="bi bi-graph-up"></i></div>
+    <div>
+      <div class="metric-num">L. @Model.TotalSemana.ToString("N2")</div>
+      <div class="metric-lbl">Esta semana</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-wallet2"></i></div>
+    <div>
+      <div class="metric-num">L. @Model.TotalGeneral.ToString("N2")</div>
+      <div class="metric-lbl">Total general</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <!-- Filtros -->
+  <div class="card-header-bar" style="flex-wrap:wrap;gap:10px">
+    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div>
+        <label style="font-size:11px;color:var(--texto-sec);font-weight:600;display:block">DESDE</label>
+        <input type="date" name="desde" value="@(Model.FiltroDesde?.ToString("yyyy-MM-dd"))"
+               class="form-control" style="padding:6px 10px;width:145px"/>
+      </div>
+      <div>
+        <label style="font-size:11px;color:var(--texto-sec);font-weight:600;display:block">HASTA</label>
+        <input type="date" name="hasta" value="@(Model.FiltroHasta?.ToString("yyyy-MM-dd"))"
+               class="form-control" style="padding:6px 10px;width:145px"/>
+      </div>
+      <div>
+        <label style="font-size:11px;color:var(--texto-sec);font-weight:600;display:block">ESTADO</label>
+        <select name="estado" class="form-control" style="padding:6px 10px;width:130px">
+          <option value="">Todos</option>
+          @if (Model.FiltroEstado == "ACTIVA")  { <option value="ACTIVA"  selected>Activas</option>  }
+          else                                  { <option value="ACTIVA">Activas</option>             }
+          @if (Model.FiltroEstado == "ANULADA") { <option value="ANULADA" selected>Anuladas</option> }
+          else                                  { <option value="ANULADA">Anuladas</option>           }
+        </select>
+      </div>
+      <div style="align-self:flex-end">
+        <button type="submit" class="btn-primary" style="padding:8px 18px">
+          <i class="bi bi-funnel"></i> Filtrar
+        </button>
+        <a href="/Ventas/Historial" class="btn-secondary" style="padding:8px 14px;margin-left:4px">
+          <i class="bi bi-x"></i> Limpiar
+        </a>
+      </div>
+    </form>
+    <a href="/Ventas" class="btn-primary" style="margin-left:auto">
+      <i class="bi bi-plus-lg"></i> Nueva venta
+    </a>
+  </div>
+
+  <div class="table-wrap">
+    <table class="siif-table" id="tablaVentas">
+      <thead>
+        <tr>
+          <th># Factura</th>
+          <th>Fecha / Hora</th>
+          <th>Cliente</th>
+          <th>Cajero</th>
+          <th style="text-align:center">Items</th>
+          <th style="text-align:right">Total</th>
+          <th>Pago</th>
+          <th style="text-align:center">Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow row in Model.Ventas.Rows)
+        {
+          var esActiva = row["estado"].ToString() == "ACTIVA";
+          var total    = row["total"]   != DBNull.Value ? Convert.ToDecimal(row["total"])   : 0m;
+          var subtotal = row["subtotal"] != DBNull.Value ? Convert.ToDecimal(row["subtotal"]) : 0m;
+          var descuento= row["descuento"] != DBNull.Value ? Convert.ToDecimal(row["descuento"]) : 0m;
+          var isvMonto = row["isv_monto"] != DBNull.Value ? Convert.ToDecimal(row["isv_monto"]) : 0m;
+          var isvPct   = row["isv_porcentaje"] != DBNull.Value ? Convert.ToDecimal(row["isv_porcentaje"]) : 0m;
+          var montoPag = row["monto_pagado"] != DBNull.Value ? Convert.ToDecimal(row["monto_pagado"]) : 0m;
+          var tipoPago = row["tipo_pago"]?.ToString() ?? "";
+          var cambio   = tipoPago == "EFECTIVO" ? montoPag - total : 0m;
+          <tr>
+            <td><span class="badge badge-info" style="font-family:monospace">@row["numero_factura"]</span></td>
+            <td style="font-size:12px">
+              <strong>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</strong><br/>
+              <span style="color:var(--texto-sec)">@Convert.ToDateTime(row["fecha"]).ToString("HH:mm")</span>
+            </td>
+            <td style="font-size:13px">@row["nombre_cliente"]</td>
+            <td style="font-size:12px;color:var(--texto-sec)">@row["nombre_cajero"]</td>
+            <td style="text-align:center">
+              <span class="badge" style="background:#EEF2FF;color:#4F46E5">@row["total_items"]</span>
+            </td>
+            <td style="text-align:right;font-weight:700">L. @total.ToString("N2")</td>
+            <td>
+              <span class="badge @(tipoPago == "EFECTIVO" ? "badge-success" : tipoPago == "TARJETA" ? "badge-info" : "badge-warning")"
+                    style="font-size:10px">@tipoPago</span>
+            </td>
+            <td style="text-align:center">
+              <span class="badge @(esActiva ? "badge-success" : "badge-danger")">
+                @row["estado"]
+              </span>
+            </td>
+            <td style="white-space:nowrap">
+              <button class="btn-secondary btn-sm"
+                data-id="@row["idventa"]"
+                data-factura="@row["numero_factura"]"
+                data-cliente="@row["nombre_cliente"]"
+                data-cajero="@row["nombre_cajero"]"
+                data-fecha="@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy HH:mm")"
+                data-subtotal="@subtotal.ToString("N2")"
+                data-descuento="@descuento.ToString("N2")"
+                data-isvpct="@isvPct"
+                data-isv="@isvMonto.ToString("N2")"
+                data-total="@total.ToString("N2")"
+                data-tipopago="@tipoPago"
+                data-montopagado="@montoPag.ToString("N2")"
+                data-cambio="@cambio.ToString("N2")"
+                data-estado="@row["estado"]"
+                onclick="verDetalle(this)" title="Ver detalle">
+                <i class="bi bi-eye"></i>
+              </button>
+              <button class="btn-secondary btn-sm"
+                data-id="@row["idventa"]"
+                data-factura="@row["numero_factura"]"
+                onclick="reimprimir(this)" title="Reimprimir">
+                <i class="bi bi-printer"></i>
+              </button>
+              @if (esActiva)
+              {
+                <button class="btn-danger btn-sm"
+                  data-id="@row["idventa"]"
+                  data-factura="@row["numero_factura"]"
+                  onclick="anularBtn(this)" title="Anular venta">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:13px;color:var(--texto-sec);margin-top:12px">
+    Total: <strong>@Model.Ventas.Rows.Count</strong> registros
+  </p>
+</div>
+
+<!-- Formulario oculto para anular -->
+<form id="formAnular" method="post" asp-page-handler="Anular" style="display:none">
+  <input type="hidden" id="hAnularId" name="id"/>
+</form>
+
+<!-- Modal detalle venta -->
+<div class="modal-overlay" id="modalDetalle">
+  <div class="modal-box" style="max-width:600px">
+    <div class="modal-header">
+      <span class="modal-title" id="mTitulo">Detalle de venta</span>
+      <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
+    </div>
+    <div style="padding:16px 20px">
+      <!-- Info cabecera -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;font-size:13px">
+        <div><span style="color:var(--texto-sec)">Fecha:</span> <strong id="mFecha"></strong></div>
+        <div><span style="color:var(--texto-sec)">Estado:</span> <span id="mEstado"></span></div>
+        <div><span style="color:var(--texto-sec)">Cliente:</span> <strong id="mCliente"></strong></div>
+        <div><span style="color:var(--texto-sec)">Cajero:</span> <strong id="mCajero"></strong></div>
+      </div>
+      <!-- Tabla de items -->
+      <div class="table-wrap" style="max-height:220px">
+        <table class="siif-table" id="tablaDetalle">
+          <thead><tr><th>Artículo</th><th>Presentación</th><th>Cant.</th><th style="text-align:right">P.U.</th><th style="text-align:right">Subtotal</th></tr></thead>
+          <tbody id="tbodyDetalle">
+            <tr><td colspan="5" style="text-align:center;color:var(--texto-sec)">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <!-- Totales -->
+      <div style="margin-top:12px;font-size:13px">
+        <div style="display:flex;justify-content:space-between;padding:3px 0">
+          <span style="color:var(--texto-sec)">Subtotal</span><span id="mSubtotal"></span>
+        </div>
+        <div id="mDescuentoRow" style="display:flex;justify-content:space-between;padding:3px 0;display:none">
+          <span style="color:#DC2626">Descuento</span><span id="mDescuento" style="color:#DC2626"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0">
+          <span style="color:var(--texto-sec)">ISV (<span id="mIsvPct"></span>%)</span><span id="mIsv"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700;font-size:15px;border-top:1px solid #E5E7EB;margin-top:4px">
+          <span>TOTAL</span><span id="mTotal" style="color:var(--morado)"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px">
+          <span style="color:var(--texto-sec)">Método de pago</span><span id="mTipoPago"></span>
+        </div>
+        <div id="mCambioRow" style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px">
+          <span style="color:var(--texto-sec)">Monto pagado / Cambio</span>
+          <span id="mCambio" style="color:#059669"></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="imprimirDesdeModal()" class="btn-primary"><i class="bi bi-printer"></i> Imprimir</button>
+      <button onclick="cerrarModal()" class="btn-secondary">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contenedor de impresión (reimpresión desde historial) -->
+<div id="facturaImpresion" style="display:none">
+  @if (Model.EmpresaInfo.Rows.Count > 0)
+  {
+    var emp = Model.EmpresaInfo.Rows[0];
+    <div class="fac-empresa">@emp["nombre_comercial"]</div>
+    <div class="fac-sub">RTN: @emp["rtn"]</div>
+    <div class="fac-sub">@emp["direccion"]</div>
+    <div class="fac-sub">Tel: @emp["telefono"]</div>
+    if (emp["cai"] != DBNull.Value)
+    {
+      <div class="fac-sub" style="font-size:9px">CAI: @emp["cai"]</div>
+      <div class="fac-sub" style="font-size:9px">Rango: @emp["rango_desde"] — @emp["rango_hasta"]</div>
+    }
+  }
+  <div class="fac-linea"></div>
+  <div id="fImpNumero" class="fac-numero"></div>
+  <div id="fImpFecha" class="fac-sub"></div>
+  <div id="fImpCliente" class="fac-sub"></div>
+  <div class="fac-linea"></div>
+  <table class="fac-tabla" id="fImpTabla">
+    <thead><tr><th>Descripción</th><th>Cant</th><th style="text-align:right">P.U.</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody id="fImpDetalle"></tbody>
+  </table>
+  <div class="fac-linea"></div>
+  <div id="fImpTotales"></div>
+  <div class="fac-linea"></div>
+  <div class="fac-pie">¡Gracias por su compra!</div>
+  <div class="fac-sub" style="font-size:9px;text-align:center">La adquisición de este bien o servicio genera<br/>la obligación de emitir y exigir factura.</div>
+</div>
+
+@section Scripts {
+<script>
+var _ventaActual = null;
+
+function verDetalle(btn) {
+  var d = btn.dataset;
+  _ventaActual = d;
+  document.getElementById('mTitulo').textContent  = 'Venta — Factura ' + d.factura;
+  document.getElementById('mFecha').textContent   = d.fecha;
+  document.getElementById('mCliente').textContent = d.cliente;
+  document.getElementById('mCajero').textContent  = d.cajero;
+  document.getElementById('mSubtotal').textContent = 'L. ' + d.subtotal;
+  document.getElementById('mIsv').textContent     = 'L. ' + d.isv;
+  document.getElementById('mIsvPct').textContent  = d.isvpct;
+  document.getElementById('mTotal').textContent   = 'L. ' + d.total;
+  document.getElementById('mTipoPago').textContent= d.tipopago;
+
+  var descNum = parseFloat(d.descuento.replace(',','')) || 0;
+  var descRow = document.getElementById('mDescuentoRow');
+  if (descNum > 0) {
+    descRow.style.display = 'flex';
+    document.getElementById('mDescuento').textContent = '- L. ' + d.descuento;
+  } else { descRow.style.display = 'none'; }
+
+  var cambioRow = document.getElementById('mCambioRow');
+  if (d.tipopago === 'EFECTIVO') {
+    cambioRow.style.display = 'flex';
+    document.getElementById('mCambio').textContent = 'L. ' + d.montopagado + ' / L. ' + d.cambio;
+  } else { cambioRow.style.display = 'none'; }
+
+  var badge = d.estado === 'ACTIVA'
+    ? '<span class="badge badge-success">ACTIVA</span>'
+    : '<span class="badge badge-danger">ANULADA</span>';
+  document.getElementById('mEstado').innerHTML = badge;
+
+  // Cargar items vía fetch
+  document.getElementById('tbodyDetalle').innerHTML = '<tr><td colspan="5" style="text-align:center">Cargando...</td></tr>';
+  fetch('?handler=Detalle&id=' + d.id)
+    .then(function(r) { return r.json(); })
+    .then(function(items) {
+      var html = '';
+      items.forEach(function(i) {
+        html += '<tr>' +
+          '<td>' + i.nombre_articulo + '</td>' +
+          '<td style="font-size:11px;color:var(--texto-sec)">' + i.presentacion + '</td>' +
+          '<td style="text-align:center">' + i.cantidad + '</td>' +
+          '<td style="text-align:right">L. ' + parseFloat(i.precio_unitario).toFixed(2) + '</td>' +
+          '<td style="text-align:right;font-weight:600">L. ' + parseFloat(i.subtotal_linea).toFixed(2) + '</td>' +
+        '</tr>';
+      });
+      document.getElementById('tbodyDetalle').innerHTML = html;
+    });
+
+  document.getElementById('modalDetalle').classList.add('show');
+}
+
+function cerrarModal() { document.getElementById('modalDetalle').classList.remove('show'); }
+
+function imprimirDesdeModal() {
+  if (!_ventaActual) return;
+  var d = _ventaActual;
+  document.getElementById('fImpNumero').textContent  = 'FACTURA ' + d.factura;
+  document.getElementById('fImpFecha').textContent   = 'Fecha: ' + d.fecha;
+  document.getElementById('fImpCliente').textContent = 'Cliente: ' + d.cliente;
+
+  // Copiar tabla del modal
+  var tbody = document.getElementById('tbodyDetalle').innerHTML;
+  document.getElementById('fImpDetalle').innerHTML = tbody.replace(/style="text-align:center"/g,'').replace(/style="text-align:right"/g,'');
+
+  var totHtml =
+    '<div class="fac-total-row"><span>Subtotal</span><span>L. ' + d.subtotal + '</span></div>';
+  if (parseFloat(d.descuento.replace(',','')) > 0)
+    totHtml += '<div class="fac-total-row"><span>Descuento</span><span>- L. ' + d.descuento + '</span></div>';
+  totHtml +=
+    '<div class="fac-total-row"><span>ISV (' + d.isvpct + '%)</span><span>L. ' + d.isv + '</span></div>' +
+    '<div class="fac-total-row fac-gran-total"><span>TOTAL</span><span>L. ' + d.total + '</span></div>' +
+    '<div class="fac-total-row"><span>' + d.tipopago + '</span><span>L. ' + d.montopagado + '</span></div>';
+  if (d.tipopago === 'EFECTIVO')
+    totHtml += '<div class="fac-total-row"><span>Cambio</span><span>L. ' + d.cambio + '</span></div>';
+  document.getElementById('fImpTotales').innerHTML = totHtml;
+
+  document.getElementById('facturaImpresion').style.display = 'block';
+  window.print();
+  document.getElementById('facturaImpresion').style.display = 'none';
+}
+
+function reimprimir(btn) {
+  verDetalle(btn);
+  setTimeout(function() { imprimirDesdeModal(); }, 800);
+}
+
+function anularBtn(btn) {
+  if (confirm('¿Anular la factura "' + btn.dataset.factura + '"?\nEsta acción restaura el stock y no se puede deshacer.')) {
+    document.getElementById('hAnularId').value = btn.dataset.id;
+    document.getElementById('formAnular').submit();
+  }
+}
+
+function buscarTabla(texto) {
+  document.querySelectorAll('#tablaVentas tbody tr').forEach(function(r) {
+    r.style.display = r.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none';
+  });
+}
+</script>
+}
+
+<style>
+.fac-total-row    { display:flex;justify-content:space-between;font-size:12px;margin:2px 0; }
+.fac-gran-total   { font-weight:700;font-size:14px;border-top:1px solid #ccc;padding-top:3px; }
+@@media print {
+  body > * { display:none !important; }
+  #facturaImpresion { display:block !important;font-family:'Courier New',monospace;
+                      font-size:12px;width:280px;margin:0 auto;color:#000; }
+  .fac-empresa  { font-size:15px;font-weight:700;text-align:center;margin-bottom:2px; }
+  .fac-numero   { font-size:13px;font-weight:700;text-align:center;margin:4px 0; }
+  .fac-sub      { text-align:center;font-size:11px; }
+  .fac-linea    { border-top:1px dashed #000;margin:6px 0; }
+  .fac-tabla    { width:100%;border-collapse:collapse;font-size:11px; }
+  .fac-tabla th { border-bottom:1px solid #000;padding:2px; }
+  .fac-tabla td { padding:2px; }
+  .fac-pie      { text-align:center;font-weight:700;margin:8px 0 4px; }
+}
+</style>

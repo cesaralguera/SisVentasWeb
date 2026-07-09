@@ -1,6 +1,16 @@
 @page "/Login"
 @model SisVentasWeb.Pages.Login.IndexModel
-@{ Layout = "_Layout"; ViewData["Title"] = "Iniciar sesión"; }
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SIIF — Iniciar sesión</title>
+  <link rel="stylesheet" href="~/css/tema.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+</head>
+<body>
 
 <div class="login-page">
   <div class="login-card">
@@ -12,24 +22,51 @@
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-      <div class="alert alert-danger"><i class="bi bi-exclamation-circle"></i> @Model.Error</div>
+      <div class="alert alert-danger" style="margin-bottom:18px;">
+        <i class="bi bi-exclamation-circle"></i> @Model.Error
+      </div>
     }
 
     <form method="post">
       <div class="form-group">
         <label class="form-label">Usuario</label>
-        <input class="form-control" type="text" name="Usuario" placeholder="Ingrese su usuario" required autofocus/>
+        <input class="form-input" type="text" name="Usuario"
+               placeholder="Ingrese su usuario" required autofocus
+               style="width:100%;"/>
       </div>
       <div class="form-group">
         <label class="form-label">Contraseña</label>
-        <input class="form-control" type="password" name="Password" placeholder="Ingrese su contraseña" required/>
+        <input class="form-input" type="password" name="Password"
+               placeholder="Ingrese su contraseña" required
+               style="width:100%;"/>
       </div>
-      <button type="submit" class="btn-primary" style="width:100%;justify-content:center;padding:10px;">
+      <button type="submit" class="btn-primary"
+              style="width:100%;justify-content:center;padding:12px;font-size:15px;">
         <i class="bi bi-box-arrow-in-right"></i> Ingresar
       </button>
     </form>
+
     <p style="text-align:center;font-size:12px;color:var(--texto-sec);margin-top:20px;">
       SIIF v1.0 &copy; @DateTime.Now.Year
     </p>
   </div>
 </div>
+
+<script>
+// Mayusculas en usuario (no en password)
+(function () {
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+        && (el.type || '').toLowerCase() !== 'password'
+        && (el.type || '').toLowerCase() !== 'email') {
+      var pos = el.selectionStart;
+      el.value = el.value.toUpperCase();
+      try { el.setSelectionRange(pos, pos); } catch (x) {}
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

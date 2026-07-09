@@ -14,7 +14,12 @@
 }
 
 * { box-sizing: border-box; }
-body { font-family: 'Segoe UI', sans-serif; background: var(--fondo-pagina); color: var(--texto-prim); margin: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: var(--fondo-pagina); color: var(--texto-prim); margin: 0; text-transform: uppercase; }
+
+/* Excluir correos electronicos y elementos que no deben ir en mayuscula */
+input[type="email"], input[type="email"]::placeholder { text-transform: lowercase; }
+input[type="password"] { text-transform: none; }
+/* Iconos y elementos especiales no se afectan por text-transform */
 
 /* ── Sidebar ── */
 .sidebar {
@@ -193,3 +198,18 @@ table.siif-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .modal-title { font-size: 16px; font-weight: 600; }
 .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--texto-sec); }
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+/* Toggle switch estado activo/inactivo */
+.toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: #ccc; border-radius: 24px; transition: .3s;
+}
+.toggle-slider:before {
+  content: ""; position: absolute;
+  width: 18px; height: 18px; left: 3px; bottom: 3px;
+  background: #fff; border-radius: 50%; transition: .3s;
+}
+.toggle-switch input:checked + .toggle-slider { background: var(--morado); }
+.toggle-switch input:checked + .toggle-slider:before { transform: translateX(20px); }

@@ -1,0 +1,608 @@
+@page "/Ventas"
+@model SisVentasWeb.Pages.Ventas.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Punto de Venta"; ViewData["Active"] = "Ventas"; }
+
+@if (!Model.CajaAbierta)
+{
+  <div class="alert alert-error" style="margin-bottom:16px;">
+    <i class="bi bi-lock-fill"></i>
+    <strong>Caja cerrada.</strong> No se pueden registrar ventas sin una caja abierta.
+    <a href="/Caja" class="btn-primary btn-sm" style="margin-left:12px;">
+      <i class="bi bi-safe"></i> Abrir caja
+    </a>
+  </div>
+}
+else
+{
+  <div style="display:flex;align-items:center;gap:14px;background:var(--fondo-card);border:1px solid var(--borde);
+              border-left:4px solid #27ae60;border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:13px;">
+    <span style="color:#27ae60;font-size:1.3rem;"><i class="bi bi-safe"></i></span>
+    <span>
+      <strong style="color:#27ae60;">@Model.NombreCaja</strong>
+      <span style="color:var(--texto-sec);margin:0 6px;">·</span>
+      <span>Turno N° <strong>#@Model.IdCajaActual</strong></span>
+      <span style="color:var(--texto-sec);margin:0 6px;">·</span>
+      <span>Cajero: <strong>@Model.CajeroCaja</strong></span>
+      <span style="color:var(--texto-sec);margin:0 6px;">·</span>
+      <span>Abierta desde: <strong>@Model.AperturaCaja</strong></span>
+    </span>
+    <a href="/Caja" style="margin-left:auto;font-size:12px;color:var(--texto-sec);text-decoration:none;">
+      <i class="bi bi-box-arrow-up-right"></i> Ver caja
+    </a>
+  </div>
+}
+
+@if (TempData["Mensaje"] != null && TempData["EsError"] as bool? == true)
+{
+  <div class="alert alert-error" style="margin-bottom:8px;">
+    <i class="bi bi-x-circle"></i> @TempData["Mensaje"]
+  </div>
+}
+
+<!-- Formulario oculto que se envía al cobrar -->
+<form id="formVenta" method="post" asp-page-handler="Guardar" style="display:none">
+  <input type="hidden" id="carritoJson"   name="CarritoJson"/>
+  <input type="hidden" id="hIdcliente"    name="Idcliente"/>
+  <input type="hidden" id="hTipoPago"     name="TipoPago"    value="EFECTIVO"/>
+  <input type="hidden" id="hMontoPagado"  name="MontoPagado" value="0"/>
+  <input type="hidden" id="hDescuento"    name="Descuento"   value="0"/>
+  <input type="hidden" id="hObservaciones" name="Observaciones"/>
+</form>
+
+<!-- ═══════════════════ LAYOUT POS ═══════════════════ -->
+<div style="display:grid;grid-template-columns:1fr 380px;gap:16px;height:calc(100vh - 110px);align-items:start">
+
+  <!-- ─── PANEL IZQUIERDO: Catálogo ─── -->
+  <div style="display:flex;flex-direction:column;gap:12px;height:calc(100vh - 110px);overflow:hidden">
+
+    <!-- Buscador -->
+    <div style="display:flex;gap:10px;align-items:center">
+      <div class="search-bar" style="flex:1">
+        <i class="bi bi-search"></i>
+        <input type="text" id="busqueda" placeholder="Buscar por nombre o código de barra..."
+               oninput="filtrarCatalogo(this.value)" autocomplete="off"/>
+      </div>
+      <a href="/Ventas/Historial" class="btn-secondary" style="white-space:nowrap">
+        <i class="bi bi-clock-history"></i> Historial
+      </a>
+    </div>
+
+    <!-- Grid artículos -->
+    <div id="gridArticulos" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;overflow-y:auto;padding-right:4px">
+      @foreach (System.Data.DataRow row in Model.ArticulosStock.Rows)
+      {
+        var stock     = row["stock_disponible"] != DBNull.Value ? Convert.ToInt32(row["stock_disponible"]) : 0;
+        var precio    = row["precio_venta"] != DBNull.Value ? Convert.ToDecimal(row["precio_venta"]) : 0m;
+        var codbarra  = row["codbarra"] != DBNull.Value ? row["codbarra"].ToString() : "";
+        var sinStock  = stock == 0;
+        <div class="art-card @(sinStock ? "art-card-agotado" : "")"
+             data-nombre="@row["nombre"].ToString()!.ToLower()"
+             data-codbarra="@codbarra"
+             data-id="@row["idarticulo"]"
+             data-nombre-real="@row["nombre"]"
+             data-precio="@precio.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+             data-stock="@stock"
+             onclick="@(sinStock ? "" : $"agregarAlCarrito({row["idarticulo"]}, this)")">
+          <div class="art-card-icon">
+            <i class="bi bi-box-seam" style="font-size:22px;color:@(sinStock ? "#9CA3AF" : "var(--morado)")"></i>
+          </div>
+          <div class="art-card-nombre">@row["nombre"]</div>
+          <div class="art-card-pres" style="color:var(--texto-sec);font-size:11px">@row["presentacion"]</div>
+          <div class="art-card-precio" style="font-weight:700;color:@(sinStock ? "#9CA3AF" : "var(--morado)")">
+            @(sinStock ? "Agotado" : "L. " + precio.ToString("N2"))
+          </div>
+          @if (!sinStock)
+          {
+            <div style="font-size:10px;color:var(--texto-sec)">Stock: @stock</div>
+          }
+        </div>
+      }
+    </div>
+    <p id="sinResultados" style="display:none;color:var(--texto-sec);text-align:center;padding:20px">
+      Sin resultados para la búsqueda.
+    </p>
+  </div>
+
+  <!-- ─── PANEL DERECHO: Carrito ─── -->
+  <div style="display:flex;flex-direction:column;gap:0;background:#fff;border-radius:12px;border:1px solid #E5E7EB;height:calc(100vh - 110px);overflow-y:auto">
+
+    <!-- Header carrito -->
+    <div style="padding:14px 16px;border-bottom:1px solid #E5E7EB;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-weight:700;font-size:15px"><i class="bi bi-cart3" style="color:var(--morado)"></i> Carrito</span>
+      <button type="button" onclick="limpiarCarrito()" style="background:none;border:none;color:var(--texto-sec);cursor:pointer;font-size:12px">
+        <i class="bi bi-x-circle"></i> Limpiar
+      </button>
+    </div>
+
+    <!-- Cliente -->
+    <div style="padding:10px 16px;border-bottom:1px solid #F3F4F6">
+      <label style="font-size:12px;color:var(--texto-sec);font-weight:600">CLIENTE</label>
+      <select id="selCliente" style="width:100%;margin-top:4px;padding:7px 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px" onchange="actualizarCliente(this.value)">
+        <option value="">Consumidor Final</option>
+        @foreach (System.Data.DataRow c in Model.Clientes.Rows)
+        {
+          <option value="@c["idcliente"]">@c["nombre"] @c["apellidos"]</option>
+        }
+      </select>
+    </div>
+
+    <!-- Items del carrito -->
+    <div id="listaCarrito" style="flex:1;overflow-y:auto;padding:8px 12px;min-height:80px;max-height:260px">
+      <!-- Mensaje vacío: siempre en el DOM, solo se muestra/oculta -->
+      <p id="carritoVacio" style="text-align:center;color:var(--texto-sec);font-size:13px;padding:20px 0">
+        <i class="bi bi-cart-x" style="font-size:24px;display:block;margin-bottom:6px"></i>
+        Agregue artículos del catálogo
+      </p>
+      <!-- Aquí se renderizan los items del carrito -->
+      <div id="carritoItems"></div>
+    </div>
+
+    <!-- Totales -->
+    <div style="padding:12px 16px;border-top:1px solid #E5E7EB;background:#FAFAFA">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+        <span style="color:var(--texto-sec)">Subtotal</span>
+        <span id="lblSubtotal">L. 0.00</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:6px">
+        <span style="color:var(--texto-sec)">Descuento</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <input type="number" id="fDescuento" min="0" max="100" step="0.01" value="0"
+                 style="width:60px;padding:3px 6px;border:1px solid #E5E7EB;border-radius:6px;font-size:12px;text-align:right"
+                 oninput="recalcularTotales()"/>
+          <span style="font-size:11px;color:var(--texto-sec)">%</span>
+          <span id="lblDescuentoMonto" style="min-width:60px;text-align:right;color:#DC2626">- L. 0.00</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+        <span style="color:var(--texto-sec)">ISV (@Model.IsvPorcentaje.ToString("G")%)</span>
+        <span id="lblIsv">L. 0.00</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:700;padding-top:8px;border-top:1px solid #E5E7EB">
+        <span>TOTAL</span>
+        <span id="lblTotal" style="color:var(--morado)">L. 0.00</span>
+      </div>
+    </div>
+
+    <!-- Pago -->
+    <div style="padding:12px 16px;border-top:1px solid #E5E7EB">
+      <!-- Tipo de pago -->
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn-pago activo" id="btnEfectivo"     onclick="setTipoPago('EFECTIVO','btnEfectivo')">
+          <i class="bi bi-cash-coin"></i> Efectivo
+        </button>
+        <button class="btn-pago" id="btnTarjeta" onclick="setTipoPago('TARJETA','btnTarjeta')">
+          <i class="bi bi-credit-card"></i> Tarjeta
+        </button>
+        <button class="btn-pago" id="btnTransferencia" onclick="setTipoPago('TRANSFERENCIA','btnTransferencia')">
+          <i class="bi bi-phone"></i> Transferencia
+        </button>
+      </div>
+      <!-- Efectivo recibido (solo si tipo = EFECTIVO) -->
+      <div id="panelEfectivo">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <label style="font-size:12px;color:var(--texto-sec)">Monto recibido</label>
+          <span id="lblCambio" style="font-size:13px;font-weight:700;color:#059669"></span>
+        </div>
+        <input type="number" id="fMontoPagado" min="0" step="0.01" value="0"
+               style="width:100%;padding:8px 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;text-align:right"
+               oninput="calcularCambio()"/>
+      </div>
+    </div>
+
+    <!-- Observaciones -->
+    <div style="padding:0 16px 10px">
+      <input type="text" id="fObservaciones" placeholder="Observaciones opcionales..."
+             style="width:100%;padding:7px 10px;border:1px solid #E5E7EB;border-radius:8px;font-size:12px;box-sizing:border-box"/>
+    </div>
+
+    <!-- Botón cobrar -->
+    <div style="padding:0 16px 16px">
+      <button id="btnCobrar" onclick="cobrar()"
+              style="width:100%;padding:13px;background:var(--morado);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+        <i class="bi bi-check-circle-fill"></i> Cobrar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ MODAL FACTURA (impresión) ═══════════════════ -->
+@if (Model.VentaImpresionId.HasValue)
+{
+  var emp  = Model.EmpresaInfo.Rows.Count > 0 ? Model.EmpresaInfo.Rows[0] : null;
+  var sar  = Model.NumeracionSar.Rows.Count > 0 ? Model.NumeracionSar.Rows[0] : null;
+  var vRow = Model.VentaImpresionHeader.Rows.Cast<System.Data.DataRow>()
+                  .FirstOrDefault(r => Convert.ToInt32(r["idventa"]) == Model.VentaImpresionId);
+
+  <div class="modal-overlay show" id="modalFactura">
+    <div class="modal-box" style="max-width:440px">
+      <div class="modal-header">
+        <span class="modal-title"><i class="bi bi-check-circle-fill" style="color:#10B981"></i> Venta registrada</span>
+        <button class="modal-close" onclick="document.getElementById('modalFactura').classList.remove('show')">&#x2715;</button>
+      </div>
+      <div style="padding:16px 20px">
+        <div class="alert alert-success" style="margin-bottom:12px">
+          Factura <strong>@Model.VentaImpresionNumero</strong> registrada correctamente.
+        </div>
+        <div style="display:flex;gap:10px">
+          <button onclick="window.print()" class="btn-primary" style="flex:1">
+            <i class="bi bi-printer"></i> Imprimir factura
+          </button>
+          <button onclick="document.getElementById('modalFactura').classList.remove('show')" class="btn-secondary" style="flex:1">
+            <i class="bi bi-plus-circle"></i> Nueva venta
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════ FACTURA SAR — visible solo al imprimir ════════════ -->
+  <div id="facturaImpresion">
+
+    @* ── ENCABEZADO EMPRESA ── *@
+    @if (emp != null)
+    {
+      <div class="fac-empresa">@(emp["nombre_comercial"] != DBNull.Value ? emp["nombre_comercial"] : emp["razon_social"])</div>
+      <div class="fac-razon">@emp["razon_social"]</div>
+      <div class="fac-sub">RTN: @emp["rtn"]</div>
+      <div class="fac-sub">@emp["direccion"]</div>
+      @if (emp["telefono"] != DBNull.Value && emp["telefono"].ToString() != "")
+      { <div class="fac-sub">Tel: @emp["telefono"]</div> }
+      @if (emp["email"] != DBNull.Value && emp["email"].ToString() != "")
+      { <div class="fac-sub">@emp["email"]</div> }
+      <div class="fac-sub">Régimen: @emp["regimen_fiscal"]</div>
+    }
+
+    <div class="fac-linea"></div>
+
+    @* ── IDENTIFICACIÓN DEL DOCUMENTO ── *@
+    <div class="fac-tipo">FACTURA</div>
+    <div class="fac-numero">No. @Model.VentaImpresionNumero</div>
+    <div class="fac-sub">Fecha: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
+
+    <div class="fac-linea"></div>
+
+    @* ── DATOS DEL CLIENTE ── *@
+    @if (vRow != null)
+    {
+      var nomCli = vRow["nombre_cliente"]?.ToString() ?? "CONSUMIDOR FINAL";
+      <div class="fac-campo"><span class="fac-lbl">Cliente:</span> @nomCli</div>
+      <div class="fac-campo"><span class="fac-lbl">RTN:</span>
+        @(nomCli == "Consumidor Final" ? "9999-9999-999999" : "—")</div>
+    }
+
+    <div class="fac-linea"></div>
+
+    @* ── DETALLE ── *@
+    <table class="fac-tabla">
+      <thead>
+        <tr>
+          <th style="width:40%">Descripción</th>
+          <th style="text-align:center;width:10%">Cant</th>
+          <th style="text-align:right;width:22%">P.Unit.</th>
+          <th style="text-align:right;width:28%">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (System.Data.DataRow d in Model.VentaImpresionDetalle.Rows)
+        {
+          var pu = Convert.ToDecimal(d["precio_unitario"]);
+          var sl = Convert.ToDecimal(d["subtotal_linea"]);
+          <tr>
+            <td>@d["nombre_articulo"]<br/><span style="font-size:9px;color:#555">@d["presentacion"]</span></td>
+            <td style="text-align:center">@d["cantidad"]</td>
+            <td style="text-align:right">@pu.ToString("N2")</td>
+            <td style="text-align:right"><strong>@sl.ToString("N2")</strong></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="fac-linea"></div>
+
+    @* ── TOTALES SAR ── *@
+    @if (vRow != null)
+    {
+      var stF  = Convert.ToDecimal(vRow["subtotal"]);
+      var dsF  = Convert.ToDecimal(vRow["descuento"]);
+      var ivF  = Convert.ToDecimal(vRow["isv_monto"]);
+      var ivP  = Convert.ToDecimal(vRow["isv_porcentaje"]);
+      var toF  = Convert.ToDecimal(vRow["total"]);
+      var tpF  = vRow["tipo_pago"]?.ToString() ?? "";
+      var mpF  = Convert.ToDecimal(vRow["monto_pagado"]);
+      var cbF  = mpF - toF;
+      var netoF = stF - dsF;
+
+      @* SAR exige desglose: exento + gravado *@
+      <div class="fac-total-row"><span>Subtotal gravado ISV @ivP%</span><span>L. @netoF.ToString("N2")</span></div>
+      <div class="fac-total-row"><span>Subtotal exento ISV</span><span>L. 0.00</span></div>
+      if (dsF > 0)
+      {
+        <div class="fac-total-row"><span>Descuento</span><span style="color:#DC2626">- L. @dsF.ToString("N2")</span></div>
+      }
+      <div class="fac-total-row"><span>ISV @ivP%</span><span>L. @ivF.ToString("N2")</span></div>
+      <div class="fac-linea" style="margin:3px 0"></div>
+      <div class="fac-total-row fac-gran-total"><span>TOTAL A PAGAR</span><span>L. @toF.ToString("N2")</span></div>
+      <div class="fac-linea" style="margin:3px 0"></div>
+      <div class="fac-total-row"><span>Forma de pago: @tpF</span><span>L. @mpF.ToString("N2")</span></div>
+      if (tpF == "EFECTIVO" && cbF >= 0)
+      {
+        <div class="fac-total-row"><span>Cambio</span><span>L. @cbF.ToString("N2")</span></div>
+      }
+    }
+
+    <div class="fac-linea"></div>
+
+    @* ── DATOS SAR OBLIGATORIOS ── *@
+    @{
+      var caiVal     = (sar  != null && sar["cai"]                  != DBNull.Value) ? sar["cai"].ToString()                  :
+                       (emp  != null && emp["cai"]                  != DBNull.Value) ? emp["cai"].ToString()                  : null;
+      var rangoIni   = (sar  != null && sar["rango_inicio"]         != DBNull.Value) ? sar["rango_inicio"].ToString()         :
+                       (emp  != null && emp["rango_desde"]          != DBNull.Value) ? emp["rango_desde"].ToString()          : null;
+      var rangoFin   = (sar  != null && sar["rango_fin"]            != DBNull.Value) ? sar["rango_fin"].ToString()            :
+                       (emp  != null && emp["rango_hasta"]          != DBNull.Value) ? emp["rango_hasta"].ToString()          : null;
+      var fechaLim   = (sar  != null && sar["fecha_limite_emision"] != DBNull.Value) ? Convert.ToDateTime(sar["fecha_limite_emision"]).ToString("dd/MM/yyyy") :
+                       (emp  != null && emp["fecha_limite_emision"] != DBNull.Value) ? Convert.ToDateTime(emp["fecha_limite_emision"]).ToString("dd/MM/yyyy") : null;
+    }
+    @if (caiVal != null)
+    {
+      <div class="fac-sar-lbl">CAI:</div>
+      <div class="fac-sar-val">@caiVal</div>
+      <div class="fac-sar-lbl">Rango autorizado:</div>
+      <div class="fac-sar-val">@rangoIni</div>
+      <div class="fac-sar-val">@rangoFin</div>
+      if (fechaLim != null)
+      {
+        <div class="fac-sar-lbl">Fecha límite emisión: <strong>@fechaLim</strong></div>
+      }
+      <div class="fac-linea"></div>
+    }
+
+    <div class="fac-pie">¡Gracias por su compra!</div>
+    <div class="fac-obligacion">
+      La adquisición de este bien o servicio genera<br/>
+      la obligación de emitir y exigir factura.<br/>
+      <strong>Original: cliente &nbsp;|&nbsp; Copia: emisor</strong>
+    </div>
+  </div>
+}
+
+@section Scripts {
+<script>
+var carrito      = {};  // { idarticulo: { nombre, precio, cantidad, stock } }
+var _tipoPago    = 'EFECTIVO';
+var _isv         = @Model.IsvPorcentaje / 100;
+
+// ── Catálogo ──────────────────────────────────────────
+function filtrarCatalogo(texto) {
+  texto = texto.toLowerCase().trim();
+  var cards = document.querySelectorAll('.art-card');
+  var visible = 0;
+  cards.forEach(function(c) {
+    var ok = !texto || c.dataset.nombre.includes(texto) || (c.dataset.codbarra && c.dataset.codbarra.includes(texto));
+    c.style.display = ok ? '' : 'none';
+    if (ok) visible++;
+  });
+  document.getElementById('sinResultados').style.display = visible === 0 ? '' : 'none';
+}
+
+function agregarAlCarrito(id, btn) {
+  var d = btn.dataset;
+  var stock = parseInt(d.stock);
+  if (!carrito[id]) {
+    carrito[id] = { nombre: d.nombreReal, precio: parseFloat(d.precio), cantidad: 0, stock: stock };
+  }
+  if (carrito[id].cantidad >= stock) {
+    alert('No hay más stock disponible de "' + d.nombreReal + '"');
+    return;
+  }
+  carrito[id].cantidad++;
+  renderCarrito();
+}
+
+// ── Carrito ───────────────────────────────────────────
+function renderCarrito() {
+  var vacio = document.getElementById('carritoVacio');
+  var items = document.getElementById('carritoItems');
+  var ids   = Object.keys(carrito).filter(function(k) { return carrito[k].cantidad > 0; });
+
+  if (ids.length === 0) {
+    vacio.style.display = '';
+    items.innerHTML = '';
+    recalcularTotales();
+    return;
+  }
+
+  vacio.style.display = 'none';
+  var html = '';
+  ids.forEach(function(id) {
+    var item = carrito[id];
+    html += '<div class="cart-item" data-id="' + id + '">' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + item.nombre + '</div>' +
+        '<div style="font-size:12px;color:var(--texto-sec)">L. ' + item.precio.toFixed(2) + ' c/u</div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+        '<button onclick="cambiarCantidad(' + id + ',-1)" class="qty-btn">−</button>' +
+        '<span style="min-width:24px;text-align:center;font-weight:700;font-size:15px">' + item.cantidad + '</span>' +
+        '<button onclick="cambiarCantidad(' + id + ',1)"  class="qty-btn">+</button>' +
+      '</div>' +
+      '<div style="min-width:64px;text-align:right;font-size:13px;font-weight:600">' +
+        'L. ' + (item.precio * item.cantidad).toFixed(2) +
+      '</div>' +
+    '</div>';
+  });
+  items.innerHTML = html;
+  recalcularTotales();
+}
+
+function cambiarCantidad(id, delta) {
+  if (!carrito[id]) return;
+  var nueva = carrito[id].cantidad + delta;
+  if (nueva > carrito[id].stock) { alert('Stock máximo disponible: ' + carrito[id].stock); return; }
+  if (nueva <= 0) delete carrito[id];
+  else carrito[id].cantidad = nueva;
+  renderCarrito();
+}
+
+function limpiarCarrito() {
+  if (Object.keys(carrito).length === 0) return;
+  if (!confirm('¿Desea limpiar el carrito?')) return;
+  carrito = {};
+  document.getElementById('carritoItems').innerHTML = '';
+  document.getElementById('carritoVacio').style.display = '';
+  document.getElementById('fDescuento').value    = '0';
+  document.getElementById('fMontoPagado').value  = '0';
+  recalcularTotales();
+}
+
+function recalcularTotales() {
+  var ids      = Object.keys(carrito).filter(function(k) { return carrito[k].cantidad > 0; });
+  var subtotal = ids.reduce(function(s, id) { return s + carrito[id].precio * carrito[id].cantidad; }, 0);
+  var descPct  = parseFloat(document.getElementById('fDescuento').value) || 0;
+  var descMonto= subtotal * descPct / 100;
+  var neto     = subtotal - descMonto;
+  var isv      = neto * _isv;
+  var total    = neto + isv;
+
+  document.getElementById('lblSubtotal').textContent     = 'L. ' + subtotal.toFixed(2);
+  document.getElementById('lblDescuentoMonto').textContent = '- L. ' + descMonto.toFixed(2);
+  document.getElementById('lblIsv').textContent          = 'L. ' + isv.toFixed(2);
+  document.getElementById('lblTotal').textContent        = 'L. ' + total.toFixed(2);
+  calcularCambio();
+}
+
+function calcularCambio() {
+  if (_tipoPago !== 'EFECTIVO') { document.getElementById('lblCambio').textContent = ''; return; }
+  var totalStr = document.getElementById('lblTotal').textContent.replace('L. ','').replace(',','');
+  var total    = parseFloat(totalStr) || 0;
+  var recibido = parseFloat(document.getElementById('fMontoPagado').value) || 0;
+  var cambio   = recibido - total;
+  var lbl      = document.getElementById('lblCambio');
+  if (recibido > 0) {
+    lbl.textContent = cambio >= 0 ? 'Cambio: L. ' + cambio.toFixed(2) : '⚠ Falta: L. ' + Math.abs(cambio).toFixed(2);
+    lbl.style.color = cambio >= 0 ? '#059669' : '#DC2626';
+  } else {
+    lbl.textContent = '';
+  }
+}
+
+function setTipoPago(tipo, btnId) {
+  _tipoPago = tipo;
+  document.querySelectorAll('.btn-pago').forEach(function(b) { b.classList.remove('activo'); });
+  document.getElementById(btnId).classList.add('activo');
+  document.getElementById('panelEfectivo').style.display = tipo === 'EFECTIVO' ? '' : 'none';
+  document.getElementById('hTipoPago').value = tipo;
+}
+
+function actualizarCliente(val) {
+  document.getElementById('hIdcliente').value = val;
+}
+
+// ── Cobrar ────────────────────────────────────────────
+function cobrar() {
+  var ids = Object.keys(carrito).filter(function(k) { return carrito[k].cantidad > 0; });
+  if (ids.length === 0) { alert('El carrito está vacío.'); return; }
+
+  var items = ids.map(function(id) {
+    return { Idarticulo: parseInt(id), Nombre: carrito[id].nombre,
+             Cantidad: carrito[id].cantidad, Precio: carrito[id].precio };
+  });
+
+  var descPct  = parseFloat(document.getElementById('fDescuento').value) || 0;
+  var subtotal = ids.reduce(function(s, id) { return s + carrito[id].precio * carrito[id].cantidad; }, 0);
+  var descMonto= subtotal * descPct / 100;
+  var neto     = subtotal - descMonto;
+  var isv      = neto * _isv;
+  var total    = neto + isv;
+
+  if (_tipoPago === 'EFECTIVO') {
+    var recibido = parseFloat(document.getElementById('fMontoPagado').value) || 0;
+    if (recibido < total) {
+      alert('El monto recibido (L. ' + recibido.toFixed(2) + ') es menor al total (L. ' + total.toFixed(2) + ').');
+      return;
+    }
+  }
+
+  if (!confirm('¿Confirmar venta por L. ' + total.toFixed(2) + '?')) return;
+
+  document.getElementById('carritoJson').value    = JSON.stringify(items);
+  document.getElementById('hDescuento').value     = descPct;
+  document.getElementById('hMontoPagado').value   = document.getElementById('fMontoPagado').value;
+  document.getElementById('hObservaciones').value = document.getElementById('fObservaciones').value;
+  document.getElementById('formVenta').submit();
+}
+
+</script>
+}
+
+<style>
+/* ─── Tarjetas catálogo ──────────────────── */
+.art-card {
+  background:#fff;border:1px solid #E5E7EB;border-radius:10px;
+  padding:12px 10px;cursor:pointer;transition:border-color .15s,box-shadow .15s;
+  text-align:center;user-select:none;
+}
+.art-card:hover { border-color:var(--morado);box-shadow:0 2px 8px rgba(79,70,229,.12); }
+.art-card-agotado { opacity:.5;cursor:not-allowed; }
+.art-card-icon    { margin-bottom:6px; }
+.art-card-nombre  { font-size:12px;font-weight:600;line-height:1.3;margin-bottom:2px;
+                    overflow:hidden;text-overflow:ellipsis;display:-webkit-box;
+                    -webkit-line-clamp:2;-webkit-box-orient:vertical; }
+.art-card-pres    { font-size:10px; }
+.art-card-precio  { font-size:13px;margin-top:4px; }
+
+/* ─── Carrito items ──────────────────────── */
+.cart-item { display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #F3F4F6; }
+.qty-btn   { width:26px;height:26px;border-radius:6px;border:1px solid #E5E7EB;
+             background:#F9FAFB;cursor:pointer;font-size:15px;font-weight:700;
+             display:flex;align-items:center;justify-content:center; }
+.qty-btn:hover { background:var(--morado);color:#fff;border-color:var(--morado); }
+
+/* ─── Botones tipo de pago ───────────────── */
+.btn-pago { flex:1;padding:7px 4px;border:1px solid #E5E7EB;border-radius:8px;
+            background:#fff;font-size:11px;cursor:pointer;font-weight:600;
+            color:var(--texto-sec);transition:.15s; }
+.btn-pago.activo { background:var(--morado);color:#fff;border-color:var(--morado); }
+
+/* ─── Impresión ──────────────────────────── */
+#facturaImpresion { display:none; }
+@@media print {
+  /* Papel listín térmico 80mm — alto automático según contenido */
+  @@page { size:80mm auto; margin:0; }
+
+  body * { visibility:hidden; }
+  #facturaImpresion, #facturaImpresion * { visibility:visible; }
+  #facturaImpresion {
+    display:block !important;
+    position:absolute; top:0; left:0;
+    font-family:'Courier New',monospace;
+    font-size:11px; width:72mm; margin:0; padding:2mm 4mm;
+    color:#000; background:#fff;
+  }
+  /* Empresa */
+  .fac-empresa    { font-size:14px;font-weight:700;text-align:center;margin-bottom:1px; }
+  .fac-razon      { font-size:10px;text-align:center;margin-bottom:1px; }
+  /* Tipo y número de documento */
+  .fac-tipo       { font-size:13px;font-weight:700;text-align:center;letter-spacing:2px;margin:3px 0 1px; }
+  .fac-numero     { font-size:12px;font-weight:700;text-align:center;margin-bottom:2px; }
+  /* Textos secundarios y campos */
+  .fac-sub        { text-align:center;font-size:10px;margin:1px 0; }
+  .fac-campo      { font-size:10px;margin:1px 0; }
+  .fac-lbl        { font-weight:700; }
+  /* Separador */
+  .fac-linea      { border-top:1px dashed #000;margin:5px 0; }
+  /* Tabla de detalle */
+  .fac-tabla      { width:100%;border-collapse:collapse;font-size:10px; }
+  .fac-tabla th   { border-bottom:1px solid #000;padding:2px 1px;font-size:10px; }
+  .fac-tabla td   { padding:2px 1px;vertical-align:top; }
+  /* Totales */
+  .fac-total-row  { display:flex;justify-content:space-between;font-size:11px;margin:1px 0; }
+  .fac-gran-total { font-weight:700;font-size:13px; }
+  /* Datos SAR */
+  .fac-sar-lbl    { font-size:9px;font-weight:700;margin-top:3px; }
+  .fac-sar-val    { font-size:9px;word-break:break-all;margin-bottom:1px; }
+  /* Pie */
+  .fac-pie        { text-align:center;font-weight:700;margin:6px 0 3px;font-size:11px; }
+  .fac-obligacion { text-align:center;font-size:9px;margin-top:4px;line-height:1.4; }
+}
+</style>

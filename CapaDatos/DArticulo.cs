@@ -12,22 +12,32 @@ namespace SisVentasWeb.CapaDatos
         public byte[] Imagen         { get; set; } = Array.Empty<byte>();
         public int    Idcategoria    { get; set; }
         public int    Idpresentacion { get; set; }
-        public string Codbarra       { get; set; } = "";
+        public string  Codbarra      { get; set; } = "";
+        public decimal PrecioCompra  { get; set; } = 0;
+        public decimal PrecioVenta   { get; set; } = 0;
+        public int     StockMinimo   { get; set; } = 5;
+        public bool    Estado        { get; set; } = true;
         public string TextoBuscar    { get; set; } = "";
 
         public string Insertar(DArticulo a)
         {
             using var con = Conexion.GetConnection(); con.Open();
             using var cmd = new SqlCommand("spinsertar_articulo", con) { CommandType = CommandType.StoredProcedure };
-            cmd.Parameters.Add(new SqlParameter("@idarticulo",     SqlDbType.Int)          { Direction = ParameterDirection.Output });
-            cmd.Parameters.Add(new SqlParameter("@codigo",         SqlDbType.VarChar, 70)  { Value = a.Codigo });
-            cmd.Parameters.Add(new SqlParameter("@nombre",         SqlDbType.VarChar, 70)  { Value = a.Nombre });
-            cmd.Parameters.Add(new SqlParameter("@descripcion",    SqlDbType.VarChar, 200) { Value = (object?)a.Descripcion ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@imagen",         SqlDbType.Image)        { Value = a.Imagen.Length > 0 ? a.Imagen : DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@idcategoria",    SqlDbType.Int)          { Value = a.Idcategoria });
-            cmd.Parameters.Add(new SqlParameter("@idpresentacion", SqlDbType.Int)          { Value = a.Idpresentacion });
-            cmd.Parameters.Add(new SqlParameter("@codbarra",       SqlDbType.NVarChar, 50) { Value = (object?)a.Codbarra ?? DBNull.Value });
-            return cmd.ExecuteNonQuery() >= 0 ? "OK" : "No se insertó el registro";
+            cmd.Parameters.Add(new SqlParameter("@idarticulo",     SqlDbType.Int)           { Direction = ParameterDirection.Output });
+            cmd.Parameters.Add(new SqlParameter("@codigo",         SqlDbType.VarChar, 20)   { Direction = ParameterDirection.Output }); // generado por el sistema
+            cmd.Parameters.Add(new SqlParameter("@nombre",         SqlDbType.VarChar, 70)   { Value = a.Nombre });
+            cmd.Parameters.Add(new SqlParameter("@descripcion",    SqlDbType.VarChar, 200)  { Value = (object?)a.Descripcion ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@imagen",         SqlDbType.Image)         { Value = a.Imagen.Length > 0 ? a.Imagen : DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@idcategoria",    SqlDbType.Int)           { Value = a.Idcategoria });
+            cmd.Parameters.Add(new SqlParameter("@idpresentacion", SqlDbType.Int)           { Value = a.Idpresentacion });
+            cmd.Parameters.Add(new SqlParameter("@codbarra",       SqlDbType.NVarChar, 50)  { Value = (object?)a.Codbarra ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@precio_compra",  SqlDbType.Decimal)       { Value = a.PrecioCompra, Precision = 10, Scale = 2 });
+            cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
+            cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
+            cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
+            cmd.ExecuteNonQuery();
+            a.Codigo = cmd.Parameters["@codigo"].Value?.ToString() ?? "";
+            return "OK";
         }
 
         public string Editar(DArticulo a)
@@ -35,13 +45,16 @@ namespace SisVentasWeb.CapaDatos
             using var con = Conexion.GetConnection(); con.Open();
             using var cmd = new SqlCommand("speditar_articulo", con) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.Add(new SqlParameter("@idarticulo",     SqlDbType.Int)          { Value = a.Idarticulo });
-            cmd.Parameters.Add(new SqlParameter("@codigo",         SqlDbType.VarChar, 70)  { Value = a.Codigo });
             cmd.Parameters.Add(new SqlParameter("@nombre",         SqlDbType.VarChar, 70)  { Value = a.Nombre });
             cmd.Parameters.Add(new SqlParameter("@descripcion",    SqlDbType.VarChar, 200) { Value = (object?)a.Descripcion ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@imagen",         SqlDbType.Image)        { Value = a.Imagen.Length > 0 ? a.Imagen : DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@idcategoria",    SqlDbType.Int)          { Value = a.Idcategoria });
             cmd.Parameters.Add(new SqlParameter("@idpresentacion", SqlDbType.Int)          { Value = a.Idpresentacion });
-            cmd.Parameters.Add(new SqlParameter("@codbarra",       SqlDbType.NVarChar, 50) { Value = (object?)a.Codbarra ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@codbarra",       SqlDbType.NVarChar, 50)  { Value = (object?)a.Codbarra ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@precio_compra",  SqlDbType.Decimal)       { Value = a.PrecioCompra, Precision = 10, Scale = 2 });
+            cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
+            cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
+            cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
             return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";
         }
 

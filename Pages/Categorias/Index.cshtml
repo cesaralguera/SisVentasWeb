@@ -22,25 +22,59 @@
   <div class="table-wrap">
     <table class="siif-table" id="tabla">
       <thead>
-        <tr><th>ID</th><th>Nombre</th><th>Descripción</th><th>Acciones</th></tr>
+        <tr>
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Descripción</th>
+          <th style="text-align:center">Artículos</th>
+          <th>Acciones</th>
+        </tr>
       </thead>
       <tbody>
         @foreach (System.Data.DataRow row in Model.Categorias.Rows)
         {
+          var totalArt  = row.Table.Columns.Contains("total_articulos") && row["total_articulos"] != DBNull.Value
+                          ? Convert.ToInt32(row["total_articulos"]) : 0;
+          var descCat   = row["descripcion"] != DBNull.Value ? row["descripcion"].ToString()! : "";
           <tr>
             <td><span class="badge badge-info">@row["idcategoria"]</span></td>
             <td><strong>@row["nombre"]</strong></td>
-            <td style="color:var(--texto-sec)">@row["descripcion"]</td>
-            <td>
+            <td style="color:var(--texto-sec)">@descCat</td>
+            <td style="text-align:center">
+              @if (totalArt > 0)
+              {
+                <a href="/Articulos?cat=@row["idcategoria"]"
+                   style="text-decoration:none"
+                   title="Ver artículos de esta categoría">
+                  <span class="badge badge-success">@totalArt</span>
+                </a>
+              }
+              else
+              { <span class="badge" style="background:#F3F4F6;color:var(--texto-sec)">0</span> }
+            </td>
+            <td style="white-space:nowrap">
               <button class="btn-secondary btn-sm"
-                onclick="editar(@row["idcategoria"],'@row["nombre"]','@row["descripcion"]')">
+                data-id="@row["idcategoria"]"
+                data-nombre="@row["nombre"]"
+                data-desc="@descCat"
+                onclick="editarBtn(this)" title="Editar">
                 <i class="bi bi-pencil"></i>
               </button>
-              <form method="post" asp-page-handler="Eliminar" style="display:inline"
-                    onsubmit="return confirm('¿Eliminar esta categoría?')">
-                <input type="hidden" name="id" value="@row["idcategoria"]"/>
-                <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
-              </form>
+              @if (totalArt == 0)
+              {
+                <button class="btn-danger btn-sm"
+                  data-id="@row["idcategoria"]"
+                  data-nombre="@row["nombre"]"
+                  onclick="eliminarBtn(this)" title="Eliminar">
+                  <i class="bi bi-trash"></i>
+                </button>
+              }
+              else
+              {
+                <button class="btn-danger btn-sm" disabled title="Tiene artículos asociados" style="opacity:.4;cursor:not-allowed">
+                  <i class="bi bi-trash"></i>
+                </button>
+              }
             </td>
           </tr>
         }
@@ -52,6 +86,11 @@
   </p>
 </div>
 
+<!-- Formulario oculto para eliminar -->
+<form id="formEliminar" method="post" asp-page-handler="Eliminar" style="display:none">
+  <input type="hidden" id="hEliminarId" name="id"/>
+</form>
+
 <!-- Modal -->
 <div class="modal-overlay" id="modal">
   <div class="modal-box">
@@ -62,12 +101,14 @@
     <form method="post" asp-page-handler="Guardar">
       <input type="hidden" name="Idcategoria" id="hId"/>
       <div class="form-group">
-        <label class="form-label">Nombre</label>
-        <input class="form-control" name="Nombre" id="fNombre" required/>
+        <label class="form-label">Nombre <span style="color:#991B1B">*</span></label>
+        <input class="form-control" name="Nombre" id="fNombre" required maxlength="50"
+               placeholder="Ej: LÁCTEOS, BEBIDAS, LIMPIEZA..."/>
       </div>
       <div class="form-group">
         <label class="form-label">Descripción</label>
-        <textarea class="form-control" name="Descripcion" id="fDesc" rows="3"></textarea>
+        <textarea class="form-control" name="Descripcion" id="fDesc" rows="3" maxlength="256"
+                  placeholder="Descripción opcional de la categoría"></textarea>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
@@ -82,23 +123,30 @@
 function abrirModal(esEdicion) {
   if (!esEdicion) {
     document.getElementById('modalTitulo').textContent = 'Nueva categoría';
-    document.getElementById('hId').value = '';
+    document.getElementById('hId').value    = '';
     document.getElementById('fNombre').value = '';
-    document.getElementById('fDesc').value = '';
+    document.getElementById('fDesc').value   = '';
   }
   document.getElementById('modal').classList.add('show');
 }
 function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
-function editar(id, nombre, desc) {
+function editarBtn(btn) {
   document.getElementById('modalTitulo').textContent = 'Editar categoría';
-  document.getElementById('hId').value = id;
-  document.getElementById('fNombre').value = nombre;
-  document.getElementById('fDesc').value = desc;
+  document.getElementById('hId').value    = btn.dataset.id;
+  document.getElementById('fNombre').value = btn.dataset.nombre;
+  document.getElementById('fDesc').value   = btn.dataset.desc;
   abrirModal(true);
 }
+function eliminarBtn(btn) {
+  if (confirm('¿Eliminar la categoría "' + btn.dataset.nombre + '"?\nSolo es posible si no tiene artículos asociados.')) {
+    document.getElementById('hEliminarId').value = btn.dataset.id;
+    document.getElementById('formEliminar').submit();
+  }
+}
 function buscar(texto) {
-  document.querySelectorAll('#tabla tbody tr').forEach(f =>
-    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+  document.querySelectorAll('#tabla tbody tr').forEach(function(f) {
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none';
+  });
 }
 </script>
 }

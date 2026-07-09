@@ -5,51 +5,134 @@
 @if (TempData["Mensaje"] != null)
 {
   <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    <i class="bi @(TempData["EsError"] as bool? == true ? "bi-x-circle" : "bi-check-circle")"></i>
     @TempData["Mensaje"]
   </div>
 }
 
+<!-- Métricas -->
+<div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+  <div class="metric-card">
+    <div class="metric-icon"><i class="bi bi-people"></i></div>
+    <div>
+      <div class="metric-num">@Model.Clientes.Rows.Count</div>
+      <div class="metric-lbl">Total clientes</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#EDE9FE;color:#6D28D9"><i class="bi bi-person"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalNatural</div>
+      <div class="metric-lbl">Persona natural</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-building"></i></div>
+    <div>
+      <div class="metric-num">@Model.TotalJuridica</div>
+      <div class="metric-lbl">Persona jurídica</div>
+    </div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-currency-dollar"></i></div>
+    <div>
+      <div class="metric-num">L @string.Format("{0:N0}", Model.MontoTotal)</div>
+      <div class="metric-lbl">Total compras</div>
+    </div>
+  </div>
+</div>
+
 <div class="card">
   <div class="card-header-bar">
-    <div class="search-bar">
+    <div class="search-bar" style="flex:1;max-width:360px">
       <i class="bi bi-search"></i>
-      <input type="text" placeholder="Buscar cliente..." oninput="buscar(this.value)"/>
+      <input type="text" id="busqueda" placeholder="Buscar por nombre, código, RTN, teléfono..."
+             oninput="buscar(this.value)" autocomplete="off"/>
     </div>
-    <button class="btn-primary" onclick="abrirModal()">
+    <button class="btn-primary" onclick="abrirModalNuevo()">
       <i class="bi bi-plus-lg"></i> Nuevo cliente
     </button>
   </div>
+
   <div class="table-wrap">
     <table class="siif-table" id="tabla">
       <thead>
         <tr>
-          <th>Nombre</th><th>Apellidos</th><th>Documento</th>
-          <th>Teléfono</th><th>Email</th><th>Acciones</th>
+          <th>Código</th>
+          <th>Nombre / Razón social</th>
+          <th>Tipo</th>
+          <th>Documento</th>
+          <th>RTN</th>
+          <th>Teléfono</th>
+          <th>Compras</th>
+          <th>Acciones</th>
         </tr>
       </thead>
       <tbody>
         @foreach (System.Data.DataRow row in Model.Clientes.Rows)
         {
-          var fechaNac = row["fecha_nacimiento"] != DBNull.Value
-            ? Convert.ToDateTime(row["fecha_nacimiento"]).ToString("yyyy-MM-dd") : "";
+          var fechaNac   = row["fecha_nacimiento"] != DBNull.Value
+                           ? Convert.ToDateTime(row["fecha_nacimiento"]).ToString("yyyy-MM-dd") : "";
+          var esJuridica = row["tipo_persona"].ToString() == "Juridica";
+          var compras    = Convert.ToInt32(row["total_compras"]);
+          var monto      = Convert.ToDecimal(row["monto_total"]);
           <tr>
-            <td><strong>@row["nombre"]</strong></td>
-            <td>@row["apellidos"]</td>
+            <td><span class="badge badge-info" style="font-family:monospace">@row["codigo"]</span></td>
             <td>
-              <span class="badge badge-info">@row["tipo_documento"]</span>
-              @row["num_documento"]
+              <strong>@row["apellidos"]@(row["apellidos"].ToString() != "" && row["nombre"].ToString() != "" ? ", " : "")@row["nombre"]</strong>
+              @if (row["email"].ToString() != "")
+              {
+                <div style="font-size:11px;color:var(--texto-sec)">@row["email"]</div>
+              }
+            </td>
+            <td>
+              @if (esJuridica)
+              {
+                <span class="badge" style="background:#FEF3C7;color:#92400E"><i class="bi bi-building"></i> Jurídica</span>
+              }
+              else
+              {
+                <span class="badge" style="background:#EDE9FE;color:#6D28D9"><i class="bi bi-person"></i> Natural</span>
+              }
+            </td>
+            <td>
+              <span class="badge badge-info" style="font-size:10px">@row["tipo_documento"]</span>
+              <span style="font-size:12px;margin-left:4px">@row["num_documento"]</span>
+            </td>
+            <td style="font-size:12px;color:var(--texto-sec);font-family:monospace">
+              @(row["rtn"].ToString() != "" ? row["rtn"].ToString() : "—")
             </td>
             <td>@row["telefono"]</td>
-            <td style="color:var(--texto-sec)">@row["email"]</td>
             <td>
-              <button class="btn-secondary btn-sm"
-                onclick="editar(@row["idcliente"],'@row["nombre"]','@row["apellidos"]','@row["sexo"]',
-                '@fechaNac','@row["tipo_documento"]','@row["num_documento"]',
-                '@row["direccion"]','@row["telefono"]','@row["email"]')">
+              @if (compras > 0)
+              {
+                <span class="badge badge-success">@compras fact.</span>
+                <div style="font-size:11px;color:var(--morado);font-weight:600">L @monto.ToString("N2")</div>
+              }
+              else
+              {
+                <span style="color:var(--texto-sec);font-size:12px">Sin compras</span>
+              }
+            </td>
+            <td>
+              <button type="button" class="btn-secondary btn-sm"
+                data-id="@row["idcliente"]"
+                data-nombre="@row["nombre"]"
+                data-apellidos="@row["apellidos"]"
+                data-sexo="@row["sexo"]"
+                data-fechanac="@fechaNac"
+                data-tipopersona="@row["tipo_persona"]"
+                data-tipodoc="@row["tipo_documento"]"
+                data-numdoc="@row["num_documento"]"
+                data-rtn="@row["rtn"]"
+                data-direccion="@row["direccion"]"
+                data-telefono="@row["telefono"]"
+                data-email="@row["email"]"
+                onclick="editarBtn(this)">
                 <i class="bi bi-pencil"></i>
               </button>
               <form method="post" asp-page-handler="Eliminar" style="display:inline"
-                    onsubmit="return confirm('¿Eliminar este cliente?')">
+                    onsubmit="return confirm('¿Eliminar este cliente?\n\nSolo es posible si no tiene ventas registradas.')">
                 <input type="hidden" name="id" value="@row["idcliente"]"/>
                 <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
               </form>
@@ -59,75 +142,105 @@
       </tbody>
     </table>
   </div>
-  <p style="font-size:13px;color:var(--texto-sec);margin-top:12px;">
-    Total: <strong>@Model.Clientes.Rows.Count</strong> clientes
-  </p>
 </div>
 
-<!-- Modal -->
+<!-- ═══ MODAL NUEVO / EDITAR ═══ -->
 <div class="modal-overlay" id="modal">
-  <div class="modal-box" style="max-width:600px">
+  <div class="modal-box" style="max-width:620px">
     <div class="modal-header">
       <span class="modal-title" id="modalTitulo">Nuevo cliente</span>
       <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
     </div>
     <form method="post" asp-page-handler="Guardar">
-      <input type="hidden" name="Idcliente" id="hId"/>
+      <input type="hidden" name="Idcliente" id="hId" value="0"/>
+
+      <!-- Tipo de persona -->
+      <div style="display:flex;gap:10px;margin-bottom:16px;" id="tiposPersona">
+        <button type="button" id="btnNatural"   onclick="setTipoPersona('Natural')"
+          style="flex:1;padding:10px;border:2px solid var(--morado);border-radius:8px;
+                 background:var(--morado);color:#fff;cursor:pointer;font-size:13px;font-weight:600">
+          <i class="bi bi-person-fill"></i> Persona Natural
+        </button>
+        <button type="button" id="btnJuridica" onclick="setTipoPersona('Juridica')"
+          style="flex:1;padding:10px;border:2px solid var(--borde);border-radius:8px;
+                 background:#fff;color:var(--texto-sec);cursor:pointer;font-size:13px;">
+          <i class="bi bi-building"></i> Persona Jurídica
+        </button>
+      </div>
+      <input type="hidden" name="TipoPersona" id="hTipoPersona" value="Natural"/>
+
       <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Nombre</label>
+        <div class="form-group" id="grpNombre">
+          <label class="form-label" id="lblNombre">Nombre(s) <span style="color:red">*</span></label>
           <input class="form-control" name="Nombre" id="fNombre" required/>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="grpApellidos">
           <label class="form-label">Apellidos</label>
           <input class="form-control" name="Apellidos" id="fApellidos"/>
         </div>
       </div>
+
       <div class="form-row">
-        <div class="form-group">
+        <div class="form-group" id="grpSexo">
           <label class="form-label">Sexo</label>
           <select class="form-control" name="Sexo" id="fSexo">
             <option value="M">Masculino</option>
             <option value="F">Femenino</option>
+            <option value="N">No aplica</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Fecha de nacimiento</label>
+          <label class="form-label">Fecha de nacimiento / constitución <span style="color:red">*</span></label>
           <input class="form-control" type="date" name="FechaNac" id="fFechaNac" required/>
         </div>
       </div>
+
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Tipo documento</label>
+          <label class="form-label">Tipo documento <span style="color:red">*</span></label>
           <select class="form-control" name="TipoDocumento" id="fTipoDoc">
-            <option value="DNI">DNI</option>
-            <option value="RNE">RNE</option>
+            <option value="Identidad">Tarjeta de Identidad</option>
+            <option value="RTN">RTN (empresa)</option>
             <option value="Pasaporte">Pasaporte</option>
-            <option value="RUC">RUC</option>
+            <option value="RNE">RNE (Extranjero)</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Número documento</label>
-          <input class="form-control" name="NumDocumento" id="fNumDoc" required/>
+          <label class="form-label">Número de documento <span style="color:red">*</span></label>
+          <input class="form-control" name="NumDocumento" id="fNumDoc" required
+                 placeholder="0801-1999-12345"/>
         </div>
       </div>
+
+      <!-- RTN separado (para facturación) -->
+      <div class="form-group">
+        <label class="form-label">RTN
+          <span style="font-size:11px;color:var(--texto-sec)">— para facturación, 14 dígitos sin guiones</span>
+        </label>
+        <input class="form-control" name="Rtn" id="fRtn"
+               placeholder="08011999123456" maxlength="14"
+               oninput="this.value=this.value.replace(/\D/g,'').substring(0,14)"/>
+      </div>
+
       <div class="form-group">
         <label class="form-label">Dirección</label>
-        <input class="form-control" name="Direccion" id="fDireccion"/>
+        <input class="form-control" name="Direccion" id="fDireccion"
+               placeholder="Col. Kennedy, Tegucigalpa, MDC"/>
       </div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Teléfono</label>
-          <input class="form-control" name="Telefono" id="fTelefono"/>
+          <input class="form-control" name="Telefono" id="fTelefono" placeholder="9999-9999"/>
         </div>
         <div class="form-group">
           <label class="form-label">Email</label>
           <input class="form-control" type="email" name="Email" id="fEmail"/>
         </div>
       </div>
+
       <div class="modal-footer">
         <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
-        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar cliente</button>
       </div>
     </form>
   </div>
@@ -135,34 +248,71 @@
 
 @section Scripts {
 <script>
-function abrirModal(esEdicion) {
-  if (!esEdicion) {
-    document.getElementById('modalTitulo').textContent = 'Nuevo cliente';
-    ['hId','fNombre','fApellidos','fFechaNac','fNumDoc','fDireccion','fTelefono','fEmail']
-      .forEach(id => document.getElementById(id).value = '');
-    document.getElementById('fSexo').value = 'M';
-    document.getElementById('fTipoDoc').value = 'DNI';
-  }
+// ── Tipo de persona ──────────────────────────────────────────
+function setTipoPersona(tipo) {
+  document.getElementById('hTipoPersona').value = tipo;
+  var esJur = (tipo === 'Juridica');
+
+  document.getElementById('btnNatural').style.background  = esJur ? '#fff'          : 'var(--morado)';
+  document.getElementById('btnNatural').style.color       = esJur ? 'var(--texto-sec)' : '#fff';
+  document.getElementById('btnNatural').style.borderColor = esJur ? 'var(--borde)'  : 'var(--morado)';
+  document.getElementById('btnJuridica').style.background  = esJur ? 'var(--morado)' : '#fff';
+  document.getElementById('btnJuridica').style.color       = esJur ? '#fff'          : 'var(--texto-sec)';
+  document.getElementById('btnJuridica').style.borderColor = esJur ? 'var(--morado)' : 'var(--borde)';
+
+  // Jurídica: ocultar sexo, cambiar label nombre
+  document.getElementById('grpSexo').style.display    = esJur ? 'none' : '';
+  document.getElementById('lblNombre').textContent    = esJur ? 'Razón social *' : 'Nombre(s) *';
+  document.getElementById('grpApellidos').style.display = esJur ? 'none' : '';
+
+  // Sugerir tipo documento
+  document.getElementById('fTipoDoc').value = esJur ? 'RTN' : 'Identidad';
+}
+
+// ── Modal ────────────────────────────────────────────────────
+function abrirModalNuevo() {
+  document.getElementById('modalTitulo').textContent = 'Nuevo cliente';
+  document.getElementById('hId').value       = '0';
+  document.getElementById('fNombre').value   = '';
+  document.getElementById('fApellidos').value= '';
+  document.getElementById('fFechaNac').value = '';
+  document.getElementById('fNumDoc').value   = '';
+  document.getElementById('fRtn').value      = '';
+  document.getElementById('fDireccion').value= '';
+  document.getElementById('fTelefono').value = '';
+  document.getElementById('fEmail').value    = '';
+  document.getElementById('fSexo').value     = 'M';
+  setTipoPersona('Natural');
   document.getElementById('modal').classList.add('show');
 }
-function cerrarModal() { document.getElementById('modal').classList.remove('show'); }
-function editar(id, nombre, apellidos, sexo, fechaNac, tipoDoc, numDoc, dir, tel, email) {
-  document.getElementById('modalTitulo').textContent = 'Editar cliente';
-  document.getElementById('hId').value        = id;
-  document.getElementById('fNombre').value    = nombre;
-  document.getElementById('fApellidos').value = apellidos;
-  document.getElementById('fSexo').value      = sexo;
-  document.getElementById('fFechaNac').value  = fechaNac;
-  document.getElementById('fTipoDoc').value   = tipoDoc;
-  document.getElementById('fNumDoc').value    = numDoc;
-  document.getElementById('fDireccion').value = dir;
-  document.getElementById('fTelefono').value  = tel;
-  document.getElementById('fEmail').value     = email;
-  abrirModal(true);
+
+function cerrarModal() {
+  document.getElementById('modal').classList.remove('show');
 }
+
+function editarBtn(btn) {
+  document.getElementById('modalTitulo').textContent = 'Editar cliente';
+  document.getElementById('hId').value        = btn.dataset.id;
+  document.getElementById('fNombre').value    = btn.dataset.nombre;
+  document.getElementById('fApellidos').value = btn.dataset.apellidos;
+  document.getElementById('fSexo').value      = btn.dataset.sexo;
+  document.getElementById('fFechaNac').value  = btn.dataset.fechanac;
+  document.getElementById('fTipoDoc').value   = btn.dataset.tipodoc;
+  document.getElementById('fNumDoc').value    = btn.dataset.numdoc;
+  document.getElementById('fRtn').value       = btn.dataset.rtn;
+  document.getElementById('fDireccion').value = btn.dataset.direccion;
+  document.getElementById('fTelefono').value  = btn.dataset.telefono;
+  document.getElementById('fEmail').value     = btn.dataset.email;
+  setTipoPersona(btn.dataset.tipopersona || 'Natural');
+  document.getElementById('modal').classList.add('show');
+}
+
+// ── Búsqueda ─────────────────────────────────────────────────
 function buscar(texto) {
-  document.querySelectorAll('#tabla tbody tr').forEach(f =>
-    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none');
+  var t = texto.toLowerCase();
+  document.querySelectorAll('#tabla tbody tr').forEach(function(f) {
+    f.style.display = f.textContent.toLowerCase().includes(t) ? '' : 'none';
+  });
 }
 </script>
 }

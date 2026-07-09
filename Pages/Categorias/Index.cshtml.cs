@@ -7,7 +7,7 @@ using SisVentasWeb.CapaNegocio;
 
 namespace SisVentasWeb.Pages.Categorias
 {
-    [Authorize]
+    [Authorize(Roles = "Administrador")]
     public class IndexModel : PageModel
     {
         public DataTable Categorias { get; set; } = new();

@@ -1,0 +1,316 @@
+@page "/Empresa"
+@model SisVentasWeb.Pages.Empresa.IndexModel
+@{ 
+    Layout = "_Layout"; 
+    ViewData["Title"] = "Configuración de Empresa"; 
+    ViewData["Active"] = "Empresa";
+    
+    var razonSocial     = Model.TieneEmpresa ? Model.Empresa["razon_social"].ToString()     : "";
+    var nombreComercial = Model.TieneEmpresa ? Model.Empresa["nombre_comercial"].ToString() : "";
+    var rtn             = Model.TieneEmpresa ? Model.Empresa["rtn"].ToString()              : "";
+    var direccion       = Model.TieneEmpresa ? Model.Empresa["direccion"].ToString()        : "";
+    var telefono        = Model.TieneEmpresa ? Model.Empresa["telefono"].ToString()         : "";
+    var email           = Model.TieneEmpresa ? Model.Empresa["email"].ToString()            : "";
+    var sitioWeb        = Model.TieneEmpresa ? Model.Empresa["sitio_web"].ToString()        : "";
+    var regimenFiscal   = Model.TieneEmpresa ? Model.Empresa["regimen_fiscal"].ToString()   : "Formal";
+    var isv             = Model.TieneEmpresa ? Model.Empresa["isv"].ToString()              : "15.00";
+    var idempresa       = Model.TieneEmpresa ? Model.Empresa["idempresa"].ToString()        : "0";
+    var tieneLogoImg    = Model.TieneEmpresa && Model.Empresa["logo"] != DBNull.Value;
+    var logoBase64      = tieneLogoImg ? Convert.ToBase64String((byte[])Model.Empresa["logo"]) : "";
+}
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    <i class="bi @(TempData["EsError"] as bool? == true ? "bi-x-circle" : "bi-check-circle")"></i>
+    @TempData["Mensaje"]
+  </div>
+}
+
+@if (!Model.TieneEmpresa)
+{
+  <div style="background:linear-gradient(135deg,var(--morado),var(--morado-hover));
+       border-radius:12px;padding:20px 24px;margin-bottom:24px;color:#fff;
+       display:flex;align-items:center;gap:16px;">
+    <i class="bi bi-building" style="font-size:36px;opacity:.9"></i>
+    <div>
+      <div style="font-size:16px;font-weight:700">No hay empresa configurada</div>
+      <div style="font-size:13px;opacity:.85;margin-top:4px">
+        Completa los datos de tu empresa. Esta información aparecerá en facturas y reportes.
+      </div>
+    </div>
+  </div>
+}
+
+<div style="display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start;">
+
+  <!-- Formulario principal -->
+  <div>
+    <form method="post" asp-page-handler="Guardar" enctype="multipart/form-data">
+      <input type="hidden" name="Idempresa" value="@idempresa"/>
+
+      <!-- Datos generales -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+          <i class="bi bi-building" style="color:var(--morado)"></i> Datos generales
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Razón social <span style="color:red">*</span></label>
+            <input class="form-control" name="RazonSocial" required value="@razonSocial"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nombre comercial</label>
+            <input class="form-control" name="NombreComercial" value="@nombreComercial"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">RTN <span style="color:red">*</span>
+              <span style="font-size:11px;color:var(--texto-sec)">(14 dígitos sin guiones)</span>
+            </label>
+            <input class="form-control" name="Rtn" maxlength="14"
+              placeholder="08011999123456" required
+              oninput="this.value=this.value.replace(/\D/g,'').substring(0,14)"
+              value="@rtn"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Régimen fiscal</label>
+            <select class="form-control" name="RegimenFiscal">
+              @if (regimenFiscal == "Formal")
+              {
+                <option value="Formal" selected="selected">Régimen Formal</option>
+                <option value="Simplificado">Régimen Simplificado</option>
+              }
+              else
+              {
+                <option value="Formal">Régimen Formal</option>
+                <option value="Simplificado" selected="selected">Régimen Simplificado</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dirección <span style="color:red">*</span></label>
+          <input class="form-control" name="Direccion" required value="@direccion"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Teléfono</label>
+            <input class="form-control" name="Telefono" value="@telefono"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-control" type="email" name="Email" value="@email"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sitio web</label>
+            <input class="form-control" name="SitioWeb" placeholder="https://www.empresa.hn" value="@sitioWeb"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ISV aplicable
+              <span style="font-size:11px;color:var(--texto-sec)">— tasa predeterminada</span>
+            </label>
+            <select class="form-control" name="Isv">
+              @if (isv == "15.00" || isv == "15")
+              {
+                <option value="15" selected="selected">15% — General</option>
+                <option value="18">18% — Bebidas alcohólicas / tabaco</option>
+              }
+              else
+              {
+                <option value="15">15% — General</option>
+                <option value="18" selected="selected">18% — Bebidas alcohólicas / tabaco</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aviso Numeraciones SAR -->
+      <div style="background:var(--morado-suave);border:1px solid var(--morado);border-radius:10px;
+           padding:14px 18px;margin-bottom:20px;display:flex;gap:14px;align-items:flex-start;">
+        <i class="bi bi-receipt-cutoff" style="font-size:22px;color:var(--morado);flex-shrink:0;margin-top:2px"></i>
+        <div>
+          <div style="font-weight:700;color:var(--morado);margin-bottom:4px;">
+            Datos fiscales SAR — se configuran en Numeraciones
+          </div>
+          <div style="font-size:13px;color:var(--morado-texto);line-height:1.6">
+            El CAI, rangos autorizados, fecha límite de emisión y número de establecimiento
+            se gestionan en el módulo de <strong>Numeraciones</strong>, uno por cada tipo de
+            documento (Factura, Nota de crédito, etc.). Esto permite manejar múltiples CAI
+            vigentes sin duplicar información.
+          </div>
+          <a href="/Numeracion" class="btn-primary btn-sm" style="margin-top:10px;display:inline-flex">
+            <i class="bi bi-arrow-right-circle"></i> Ir a Numeraciones
+          </a>
+        </div>
+      </div>
+
+      <!-- Logo -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+          <i class="bi bi-image" style="color:var(--morado)"></i> Logo de la empresa
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;">
+          <div id="logoPreview" style="width:120px;height:120px;border:2px dashed var(--borde);
+               border-radius:10px;display:flex;align-items:center;justify-content:center;
+               overflow:hidden;background:var(--fondo-pagina);">
+            @if (tieneLogoImg)
+            {
+              <img src="data:image/png;base64,@logoBase64" style="max-width:116px;max-height:116px;object-fit:contain"/>
+            }
+            else
+            {
+              <i class="bi bi-building" style="font-size:40px;color:var(--borde)"></i>
+            }
+          </div>
+          <div style="flex:1">
+            <label class="form-label">Subir logo</label>
+            <input class="form-control" type="file" name="LogoFile"
+              accept="image/png,image/jpeg,image/gif"
+              onchange="previewLogo(this)"/>
+            <p style="font-size:12px;color:var(--texto-sec);margin-top:6px;">
+              PNG, JPG o GIF. Máximo 2MB. Recomendado: fondo transparente.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary" style="padding:12px 32px;font-size:15px;">
+        <i class="bi bi-floppy"></i>
+        @(Model.TieneEmpresa ? "Actualizar datos de empresa" : "Registrar empresa")
+      </button>
+    </form>
+  </div>
+
+  <!-- Panel derecho: Socios -->
+  <div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:4px;display:flex;align-items:center;gap:8px;">
+        <i class="bi bi-people" style="color:var(--morado)"></i> Socios / Propietarios
+      </div>
+      <p style="font-size:12px;color:var(--texto-sec);margin-bottom:16px;">
+        Aparecerán en reportes y documentos oficiales.
+      </p>
+
+      @if (!Model.TieneEmpresa)
+      {
+        <div style="text-align:center;padding:20px;color:var(--texto-sec);font-size:13px;">
+          <i class="bi bi-lock" style="font-size:24px;display:block;margin-bottom:8px;"></i>
+          Registra la empresa primero para agregar socios.
+        </div>
+      }
+      else
+      {
+        @foreach (System.Data.DataRow s in Model.Socios.Rows)
+        {
+          <div style="background:var(--fondo-pagina);border:1px solid var(--borde);
+               border-radius:8px;padding:10px 14px;margin-bottom:8px;
+               display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:600;font-size:14px">@s["nombre"]</div>
+              <div style="font-size:12px;color:var(--texto-sec)">
+                @s["cargo"]
+                @if (s["participacion"] != DBNull.Value && Convert.ToDecimal(s["participacion"]) > 0)
+                {
+                  <span> — @s["participacion"]%</span>
+                }
+              </div>
+              @if (s["rtn_personal"] != DBNull.Value && !string.IsNullOrEmpty(s["rtn_personal"].ToString()))
+              {
+                <div style="font-size:11px;color:var(--texto-sec)">RTN: @s["rtn_personal"]</div>
+              }
+            </div>
+            <form method="post" asp-page-handler="EliminarSocio"
+                  onsubmit="return confirm('¿Eliminar este socio?')">
+              <input type="hidden" name="idsocio" value="@s["idsocio"]"/>
+              <button type="submit" class="btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        }
+
+        <div style="border-top:1px solid var(--borde);padding-top:14px;margin-top:8px;">
+          <div style="font-size:13px;font-weight:600;color:var(--texto-prim);margin-bottom:12px;">
+            <i class="bi bi-plus-circle" style="color:var(--morado)"></i> Agregar socio
+          </div>
+          <form method="post" asp-page-handler="AgregarSocio">
+            <input type="hidden" name="IdempresaSocio" value="@idempresa"/>
+            <div class="form-group">
+              <label class="form-label">Nombre completo <span style="color:red">*</span></label>
+              <input class="form-control" name="NombreSocio" required/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">RTN personal</label>
+              <input class="form-control" name="RtnPersonal" maxlength="14" placeholder="08011999123456"/>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Cargo</label>
+                <select class="form-control" name="Cargo">
+                  <option value="Propietario">Propietario</option>
+                  <option value="Gerente">Gerente General</option>
+                  <option value="Socio">Socio</option>
+                  <option value="Representante Legal">Representante Legal</option>
+                  <option value="Director">Director</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">% Participación</label>
+                <input class="form-control" type="number" name="Participacion"
+                  step="0.01" min="0" max="100" value="0"/>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%;justify-content:center;">
+              <i class="bi bi-plus-lg"></i> Agregar socio
+            </button>
+          </form>
+        </div>
+      }
+    </div>
+
+    <!-- Ayuda rápida -->
+    <div class="card" style="margin-top:16px;">
+      <div style="font-size:13px;font-weight:600;color:var(--texto-prim);margin-bottom:10px;">
+        <i class="bi bi-question-circle" style="color:var(--morado)"></i> ¿Qué va aquí?
+      </div>
+      <ul style="font-size:12px;color:var(--texto-sec);margin:0;padding-left:16px;line-height:2">
+        <li>Nombre legal y comercial</li>
+        <li>RTN de 14 dígitos</li>
+        <li>Dirección del negocio</li>
+        <li>Teléfono, email y sitio web</li>
+        <li>Régimen fiscal (Formal / Simplificado)</li>
+        <li>Tasa de ISV predeterminada</li>
+        <li>Logo para facturas y reportes</li>
+        <li>Socios y propietarios</li>
+      </ul>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--borde);
+           font-size:12px;color:var(--texto-sec);">
+        <i class="bi bi-receipt-cutoff" style="color:var(--morado)"></i>
+        CAI, rangos SAR y fecha límite → <a href="/Numeracion" style="color:var(--morado);font-weight:600">Numeraciones</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function previewLogo(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    alert('El archivo es muy grande. Máximo 2MB.');
+    input.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('logoPreview').innerHTML =
+      `<img src="${e.target.result}" style="max-width:116px;max-height:116px;object-fit:contain"/>`;
+  };
+  reader.readAsDataURL(file);
+}
+</script>
+}

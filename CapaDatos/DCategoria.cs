@@ -35,7 +35,8 @@ namespace SisVentasWeb.CapaDatos
             using var cmd = new SqlCommand("speliminar_categoria", con) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.Add(new SqlParameter("@idcategoria", SqlDbType.Int) { Value = id });
             try { return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se eliminó"; }
-            catch { return "No se puede eliminar: tiene artículos asociados."; }
+            catch (SqlException ex) when (ex.Number == 547)
+            { return "No se puede eliminar: la categoría tiene artículos asociados."; }
         }
 
         public DataTable Mostrar()

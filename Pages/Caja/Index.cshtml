@@ -1,0 +1,398 @@
+@page "/Caja"
+@model SisVentasWeb.Pages.Caja.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Control de Caja"; ViewData["Active"] = "Caja"; }
+
+@* Alerta de setup pendiente *@
+@if (Model.ErrorSetup != null)
+{
+  <div class="alert alert-error" style="margin-bottom:16px;">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    <strong>Configuración pendiente:</strong> @Model.ErrorSetup
+  </div>
+}
+
+@* Alerta de mensajes *@
+@if (TempData["Mensaje"] != null)
+{
+  var esError = TempData["EsError"] as bool? ?? false;
+  <div class="alert @(esError?"alert-error":"alert-success")" style="margin-bottom:16px;">
+    <i class="bi @(esError?"bi-x-circle":"bi-check-circle")"></i> @TempData["Mensaje"]
+  </div>
+}
+
+@* ── Resumen de cierre (se muestra una vez tras cerrar) ── *@
+@if (TempData["ResumenCierre"] != null)
+{
+  var partes = TempData["ResumenCierre"]!.ToString()!.Split('|');
+  decimal montoIni   = decimal.Parse(partes[0]);
+  decimal totVentas  = decimal.Parse(partes[1]);
+  decimal totIng     = decimal.Parse(partes[2]);
+  decimal totEgr     = decimal.Parse(partes[3]);
+  decimal saldoEsp   = decimal.Parse(partes[4]);
+  decimal contado    = decimal.Parse(partes[5]);
+  decimal diferencia = decimal.Parse(partes[6]);
+  <div class="card" style="border:2px solid var(--morado);margin-bottom:20px;">
+    <div class="card-header-bar">
+      <span class="card-title"><i class="bi bi-calculator" style="color:var(--morado)"></i> Resumen del cierre de caja</span>
+      <button type="button" class="btn-secondary btn-sm" onclick="imprimirCierre()"><i class="bi bi-printer"></i> Imprimir</button>
+    </div>
+    <div id="resumen-cierre" style="padding:8px 0;">
+      <table style="width:100%;max-width:420px;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">Fondo inicial</td>          <td style="text-align:right">L @montoIni.ToString("N2")</td></tr>
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">+ Ventas del turno</td>     <td style="text-align:right;color:#27ae60">L @totVentas.ToString("N2")</td></tr>
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">+ Ingresos manuales</td>    <td style="text-align:right;color:#27ae60">L @totIng.ToString("N2")</td></tr>
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">- Egresos del turno</td>    <td style="text-align:right;color:#e74c3c">L @totEgr.ToString("N2")</td></tr>
+        <tr style="border-top:2px solid var(--borde)">
+          <td style="padding:8px 0;font-weight:700">Saldo esperado</td>
+          <td style="text-align:right;font-weight:700">L @saldoEsp.ToString("N2")</td>
+        </tr>
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">Efectivo contado</td>       <td style="text-align:right">L @contado.ToString("N2")</td></tr>
+        <tr style="border-top:2px solid var(--borde)">
+          <td style="padding:8px 0;font-weight:700;@(diferencia<0?"color:#e74c3c":"color:#27ae60")">
+            @(diferencia < 0 ? "Faltante" : diferencia > 0 ? "Sobrante" : "Cuadre exacto")
+          </td>
+          <td style="text-align:right;font-weight:700;font-size:16px;@(diferencia<0?"color:#e74c3c":"color:#27ae60")">
+            L @Math.Abs(diferencia).ToString("N2")
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+}
+
+@if (!Model.HayCajaAbierta)
+{
+  @* ══════════════════════════════════════════
+     ESTADO: SIN CAJA ABIERTA — Pantalla apertura
+  ══════════════════════════════════════════ *@
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+
+    <div class="card">
+      <div class="card-header-bar">
+        <span class="card-title"><i class="bi bi-lock-fill" style="color:#e74c3c"></i> Caja cerrada</span>
+      </div>
+      <div style="text-align:center;padding:30px 0;">
+        <i class="bi bi-cash-stack" style="font-size:3rem;color:var(--morado);display:block;margin-bottom:12px;"></i>
+        <p style="color:var(--texto-sec);margin-bottom:20px;">No hay ninguna caja abierta.<br/>Registra el fondo inicial para comenzar el turno.</p>
+        <form method="post" asp-page-handler="Abrir" style="display:inline-block;text-align:left;min-width:280px;">
+          @Html.AntiForgeryToken()
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label style="font-size:12px;color:var(--texto-sec);display:block;margin-bottom:4px;">Caja física</label>
+              <select name="IdCajaPunto" class="form-input">
+                @foreach (System.Data.DataRow cp in Model.PuntosCaja.Rows)
+                {
+                  var tieneAbierta = Convert.ToInt32(cp["tiene_turno_abierto"]) == 1;
+                  var label        = cp["nombre"].ToString() + (tieneAbierta ? " (turno abierto)" : "");
+                  if (tieneAbierta)
+                  {
+                    <option value="@cp["idcaja_punto"]" disabled>@label</option>
+                  }
+                  else
+                  {
+                    <option value="@cp["idcaja_punto"]">@label</option>
+                  }
+                }
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;color:var(--texto-sec);display:block;margin-bottom:4px;">Monto inicial (fondo de caja)</label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-weight:600;color:var(--morado)">L</span>
+                <input type="number" name="MontoInicial" step="0.01" min="0" value="0.00"
+                       class="form-input" style="width:160px;" required/>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">
+              <i class="bi bi-unlock"></i> Abrir caja
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    @* Historial reciente *@
+    <div class="card">
+      <div class="card-header-bar">
+        <span class="card-title"><i class="bi bi-clock-history" style="color:var(--morado)"></i> Últimos turnos</span>
+      </div>
+      <div class="table-wrap">
+        <table class="siif-table">
+          <thead><tr><th>Cajero</th><th>Apertura</th><th>Cierre</th><th>Diferencia</th></tr></thead>
+          <tbody>
+            @foreach (System.Data.DataRow row in Model.Historial.Rows)
+            {
+              var dif     = row["diferencia"] != DBNull.Value ? Convert.ToDecimal(row["diferencia"]) : 0m;
+              var difColor = dif < 0 ? "#e74c3c" : dif > 0 ? "#27ae60" : "var(--texto-sec)";
+              <tr>
+                <td>@row["cajero"]</td>
+                <td>@Convert.ToDateTime(row["fecha_apertura"]).ToString("dd/MM/yy HH:mm")</td>
+                <td>@(row["fecha_cierre"] != DBNull.Value ? Convert.ToDateTime(row["fecha_cierre"]).ToString("dd/MM/yy HH:mm") : "-")</td>
+                <td style="text-align:right;font-weight:600;color:@difColor">L @Math.Abs(dif).ToString("N2")</td>
+              </tr>
+            }
+            @if (Model.Historial.Rows.Count == 0)
+            {
+              <tr><td colspan="4" style="text-align:center;color:var(--texto-sec)">Sin historial</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+}
+else
+{
+  @* ══════════════════════════════════════════
+     ESTADO: CAJA ABIERTA — Panel operativo
+  ══════════════════════════════════════════ *@
+  var idCaja    = Convert.ToInt32(Model.CajaAbierta!["idcaja"]);
+  var cajero    = Model.CajaAbierta["cajero"].ToString();
+  var apertura  = Convert.ToDateTime(Model.CajaAbierta["fecha_apertura"]).ToString("dd/MM/yyyy HH:mm");
+  var fondoIni  = Convert.ToDecimal(Model.CajaAbierta["monto_inicial"]);
+
+  @* Métricas del turno *@
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;">
+    <div class="metric-card">
+      <div class="metric-label">Fondo inicial</div>
+      <div class="metric-value" style="font-size:1.1rem">L @fondoIni.ToString("N2")</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Ventas del turno</div>
+      <div class="metric-value" style="font-size:1.1rem;color:#27ae60">L @Model.VentasAcumuladas.ToString("N2")</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Ingresos manuales</div>
+      <div class="metric-value" style="font-size:1.1rem;color:#27ae60">L @Model.IngresosAcumulados.ToString("N2")</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Egresos del turno</div>
+      <div class="metric-value" style="font-size:1.1rem;color:#e74c3c">L @Model.EgresosAcumulados.ToString("N2")</div>
+    </div>
+    <div class="metric-card" style="border-color:var(--morado)">
+      <div class="metric-label">Saldo estimado</div>
+      <div class="metric-value">L @Model.SaldoEstimado.ToString("N2")</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+
+    @* Panel izquierdo: estado + acciones *@
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      @* Info del turno *@
+      <div class="card">
+        <div class="card-header-bar">
+          <span class="card-title">
+            <span class="badge badge-success" style="font-size:13px;padding:5px 10px;">
+              <i class="bi bi-unlock-fill"></i> Caja abierta
+            </span>
+          </span>
+        </div>
+        <div style="font-size:13px;display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+          <div><span style="color:var(--texto-sec)">Cajero:</span> <strong>@cajero</strong></div>
+          <div><span style="color:var(--texto-sec)">Apertura:</span> @apertura</div>
+          <div><span style="color:var(--texto-sec)">Turno N°:</span> #@idCaja</div>
+        </div>
+      </div>
+
+      @* Registrar egreso/ingreso manual *@
+      <div class="card">
+        <div class="card-header-bar">
+          <span class="card-title"><i class="bi bi-arrow-left-right" style="color:var(--morado)"></i> Registrar movimiento</span>
+        </div>
+        <form method="post" asp-page-handler="Movimiento">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="IdCaja" value="@idCaja"/>
+          <div style="display:flex;flex-direction:column;gap:10px;padding:4px 0;">
+            <div>
+              <label class="form-label">Tipo</label>
+              <select name="Tipo" class="form-input" id="tipoMov" onchange="actualizarColorTipo(this)">
+                <option value="EGRESO">💸 Egreso (salida de dinero)</option>
+                <option value="INGRESO">💰 Ingreso manual</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Concepto</label>
+              <input type="text" name="Concepto" class="form-input" placeholder="Ej: Pago a proveedor XYZ, Gastos de limpieza..." required maxlength="200"/>
+            </div>
+            <div>
+              <label class="form-label">Monto</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span style="font-weight:600;color:var(--morado)">L</span>
+                <input type="number" name="Monto" class="form-input" step="0.01" min="0.01" placeholder="0.00" required style="flex:1"/>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%;">
+              <i class="bi bi-plus-circle"></i> Registrar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      @* Cierre de caja *@
+      <div class="card" style="border-color:#e74c3c;">
+        <div class="card-header-bar">
+          <span class="card-title"><i class="bi bi-lock" style="color:#e74c3c"></i> Cerrar caja</span>
+        </div>
+        <form method="post" asp-page-handler="Cerrar" onsubmit="return confirmarCierre()">
+          @Html.AntiForgeryToken()
+          <input type="hidden" name="IdCaja" value="@idCaja"/>
+          <div style="display:flex;flex-direction:column;gap:10px;padding:4px 0;">
+            <div>
+              <label class="form-label">Efectivo contado en caja</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span style="font-weight:600;color:var(--morado)">L</span>
+                <input type="number" name="MontoContado" id="montoContado" class="form-input"
+                       step="0.01" min="0" placeholder="0.00" required style="flex:1"
+                       oninput="calcularDiferencia(this.value)"/>
+              </div>
+            </div>
+            <div id="preview-dif" style="font-size:13px;display:none;padding:8px;border-radius:6px;background:var(--fondo);">
+              Diferencia estimada: <strong id="dif-valor"></strong>
+            </div>
+            <div>
+              <label class="form-label">Observaciones (opcional)</label>
+              <textarea name="Observaciones" class="form-input" rows="2" maxlength="300" placeholder="Notas del cierre..."></textarea>
+            </div>
+            <button type="submit" style="width:100%;padding:10px;background:#e74c3c;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;">
+              <i class="bi bi-lock-fill"></i> Cerrar turno
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    @* Panel derecho: movimientos del turno *@
+    <div class="card">
+      <div class="card-header-bar">
+        <span class="card-title"><i class="bi bi-list-ul" style="color:var(--morado)"></i> Movimientos del turno</span>
+        <div class="search-bar">
+          <i class="bi bi-search"></i>
+          <input type="text" placeholder="Buscar..." oninput="filtrarMov(this.value)"/>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="siif-table" id="tablaMov">
+          <thead><tr><th>Tipo</th><th>Concepto</th><th>Monto</th><th>Hora</th><th>Registrado por</th></tr></thead>
+          <tbody>
+            @foreach (System.Data.DataRow row in Model.Movimientos.Rows)
+            {
+              var esEgreso = row["tipo"].ToString() == "EGRESO";
+              <tr>
+                <td>
+                  <span class="badge @(esEgreso?"badge-danger":"badge-success")">
+                    @(esEgreso ? "Egreso" : "Ingreso")
+                  </span>
+                </td>
+                <td>@row["concepto"]</td>
+                <td style="text-align:right;font-weight:600;color:@(esEgreso?"#e74c3c":"#27ae60")">
+                  @(esEgreso?"-":"+") L @string.Format("{0:N2}", row["monto"])
+                </td>
+                <td style="color:var(--texto-sec)">@Convert.ToDateTime(row["fecha"]).ToString("HH:mm")</td>
+                <td style="color:var(--texto-sec)">@row["registrado_por"]</td>
+              </tr>
+            }
+            @if (Model.Movimientos.Rows.Count == 0)
+            {
+              <tr><td colspan="5" style="text-align:center;color:var(--texto-sec);padding:24px;">Sin movimientos en este turno</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+}
+
+@* Historial de turnos — siempre visible *@
+<div class="card" style="margin-top:20px;" id="seccionHistorial">
+  <div class="card-header-bar" style="flex-wrap:wrap;gap:8px;">
+    <span class="card-title">
+      <i class="bi bi-clock-history" style="color:var(--morado)"></i>
+      @(Model.EsAdmin ? "Historial de turnos — Todos los cajeros" : "Mis turnos de caja")
+    </span>
+    <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input type="date" name="desde" value="@Model.Desde" class="form-input" style="width:140px;"/>
+      <input type="date" name="hasta" value="@Model.Hasta" class="form-input" style="width:140px;"/>
+      <button type="submit" class="btn-secondary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+      <button type="button" class="btn-secondary btn-sm"
+              onclick="imprimirReporteCaja('@Model.Desde','@Model.Hasta','@Model.MiNombre.Trim()','@Model.EsAdmin.ToString().ToLower()')">
+        <i class="bi bi-printer"></i> Imprimir reporte
+      </button>
+    </form>
+  </div>
+
+  @if (Model.Historial.Rows.Count == 0)
+  {
+    <div style="text-align:center;padding:30px;color:var(--texto-sec);">
+      <i class="bi bi-calendar-x" style="font-size:2.5rem;display:block;margin-bottom:8px;"></i>
+      Sin registros para el período seleccionado.
+    </div>
+  }
+  else
+  {
+    <div class="table-wrap">
+      <table class="siif-table" id="tablaHistorialCaja">
+        <thead>
+          <tr>
+            <th>N°</th>
+            @if (Model.EsAdmin) { <th>Cajero</th> }
+            <th>Caja</th><th>Apertura</th><th>Cierre</th>
+            <th>Fondo ini.</th><th>Ventas</th><th>Egresos</th>
+            <th>Saldo esp.</th><th>Contado</th><th>Diferencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (System.Data.DataRow row in Model.Historial.Rows)
+          {
+            var dif      = row["diferencia"] != DBNull.Value ? Convert.ToDecimal(row["diferencia"]) : 0m;
+            var difColor = dif < 0 ? "#e74c3c" : dif > 0 ? "#f39c12" : "#27ae60";
+            var difLabel = dif < 0 ? "Faltante" : dif > 0 ? "Sobrante" : "Exacto";
+            var cerrada  = row["estado"].ToString() == "CERRADA";
+            <tr>
+              <td><span class="badge badge-info">#@row["idcaja"]</span></td>
+              @if (Model.EsAdmin) { <td>@row["cajero"]</td> }
+              <td>@row["nombre_caja"]</td>
+              <td>@Convert.ToDateTime(row["fecha_apertura"]).ToString("dd/MM/yy HH:mm")</td>
+              <td style="color:var(--texto-sec)">
+                @(row["fecha_cierre"] != DBNull.Value ? Convert.ToDateTime(row["fecha_cierre"]).ToString("dd/MM/yy HH:mm") : "— En curso")
+              </td>
+              <td style="text-align:right">L @string.Format("{0:N2}", row["monto_inicial"])</td>
+              <td style="text-align:right;color:#27ae60;font-weight:600">L @string.Format("{0:N2}", row["total_ventas"])</td>
+              <td style="text-align:right;color:#e74c3c">L @string.Format("{0:N2}", row["total_egresos"])</td>
+              <td style="text-align:right">L @(row["saldo_esperado"] != DBNull.Value ? string.Format("{0:N2}", row["saldo_esperado"]) : "—")</td>
+              <td style="text-align:right">L @(row["monto_contado"] != DBNull.Value ? string.Format("{0:N2}", row["monto_contado"]) : "—")</td>
+              <td style="text-align:right;font-weight:700;color:@difColor">
+                @(cerrada ? difLabel + " L " + Math.Abs(dif).ToString("N2") : "—")
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr style="background:var(--morado-suave)">
+            <td colspan="@(Model.EsAdmin ? 6 : 5)" style="text-align:right;font-weight:600;color:var(--morado)">TOTALES:</td>
+            <td style="text-align:right;font-weight:700;color:#27ae60">L @string.Format("{0:N2}", Model.TotalHistVentas)</td>
+            <td style="text-align:right;font-weight:700;color:#e74c3c">L @string.Format("{0:N2}", Model.TotalHistEgresos)</td>
+            <td colspan="2"></td>
+            <td style="text-align:right;font-weight:700;color:@(Model.TotalHistDiferencia<0?"#e74c3c":Model.TotalHistDiferencia>0?"#f39c12":"#27ae60")">
+              L @string.Format("{0:N2}", Math.Abs(Model.TotalHistDiferencia))
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  }
+</div>
+
+<style>
+.metric-card  { background:var(--fondo-card); border:1px solid var(--borde); border-radius:10px; padding:14px 18px; }
+.metric-label { font-size:12px; color:var(--texto-sec); margin-bottom:4px; }
+.metric-value { font-size:1.4rem; font-weight:700; color:var(--morado); }
+.form-label   { font-size:12px; color:var(--texto-sec); display:block; margin-bottom:4px; }
+</style>
+<span id="caja-data"
+      data-saldo="@Model.SaldoEstimado.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)"
+      style="display:none"></span>
+<script src="~/js/consultas.js"></script>
+<script src="~/js/caja.js"></script>
