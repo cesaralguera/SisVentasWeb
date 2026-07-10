@@ -1,4 +1,18 @@
 -- =============================================
+-- ADVERTENCIA — SCRIPT SUPERADO, NO EJECUTAR EN BASES NUEVAS
+-- =============================================
+-- Esta version de SQL_Ventas.sql (tabla detalle_venta con columnas
+-- precio_unitario/subtotal_linea) quedo reemplazada por SQL_Ventas_Fix.sql,
+-- que usa precio_venta/descuento/subtotal_linea y es la UNICA version
+-- compatible con el codigo C# vigente (CapaDatos\DVenta.cs, spinsertar_venta,
+-- spinsertar_detalle_venta, spanular_venta, spmostrar_venta, etc).
+--
+-- Se conserva este archivo solo como referencia historica del diseño
+-- original. Para crear el esquema de Ventas desde cero, ejecutar
+-- SQL_Ventas_Fix.sql en su lugar — NO ejecutar este archivo.
+-- =============================================
+
+-- =============================================
 -- MÓDULO DE VENTAS — SisVentasWeb
 -- Ejecutar en orden completo contra dbventas
 -- =============================================

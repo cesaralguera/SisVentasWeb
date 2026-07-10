@@ -28,6 +28,7 @@
     }
 
     <form method="post">
+      @Html.AntiForgeryToken()
       <div class="form-group">
         <label class="form-label">Usuario</label>
         <input class="form-input" type="text" name="Usuario"

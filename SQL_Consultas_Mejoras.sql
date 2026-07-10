@@ -44,7 +44,8 @@ AS
     FROM venta v
     LEFT JOIN cliente    c ON c.idcliente    = v.idcliente
     LEFT JOIN trabajador t ON t.idtrabajador = v.idtrabajador
-    WHERE (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
+    WHERE v.estado = 'ACTIVA'
+      AND (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
       AND (@hasta IS NULL OR CAST(v.fecha AS DATE) <= @hasta)
       AND (@idtrabajador IS NULL OR v.idtrabajador = @idtrabajador)
     ORDER BY v.fecha DESC;

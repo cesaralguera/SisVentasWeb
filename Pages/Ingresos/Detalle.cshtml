@@ -28,99 +28,9 @@
   </div>
 </div>
 
-<div style="display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start;">
+<div style="max-width:900px;">
 
-  <!-- Panel izquierdo: Agregar artículo -->
-  <div class="card" style="position:sticky;top:80px;">
-    <div class="card-title" style="margin-bottom:4px;">
-      <i class="bi bi-plus-circle" style="color:var(--morado)"></i> Agregar artículo
-    </div>
-    <p style="font-size:12px;color:var(--texto-sec);margin-bottom:16px;">
-      Selecciona el artículo y llena los datos. El stock se actualizará automáticamente.
-    </p>
-    <form method="post" asp-page-handler="AgregarDetalle" id="formAgregar">
-      <input type="hidden" name="Idingreso" value="@Model.Idingreso"/>
-
-      <div class="form-group">
-        <label class="form-label">Artículo <span style="color:red">*</span></label>
-        <select class="form-control" name="Idarticulo" id="selArticulo" required onchange="cargarPrecio(this)">
-          <option value="">— Seleccione un artículo —</option>
-          @foreach (System.Data.DataRow a in Model.Articulos.Rows)
-          {
-            <option value="@a["idarticulo"]"
-              data-stock="@a["Cantidad_Stock"]"
-              data-nombre="@a["nombre"]"
-              data-pcompra="@a["precio_compra"]"
-              data-pventa="@a["precio_venta"]">
-              @a["nombre"] — Stock: @a["Cantidad_Stock"]
-            </option>
-          }
-        </select>
-        <!-- Stock actual del artículo seleccionado -->
-        <div id="stockInfo" style="margin-top:6px;display:none;">
-          <span style="font-size:12px;color:var(--texto-sec)">Stock actual: </span>
-          <span id="stockActual" class="badge badge-info">0</span>
-          <span style="font-size:12px;color:var(--texto-sec);margin-left:6px;">→ después de este ingreso: </span>
-          <span id="stockNuevo" class="badge badge-success">0</span>
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Precio compra L <span style="color:red">*</span></label>
-          <input class="form-control" type="number" name="PrecioCompra" id="fPrecioCompra"
-            step="0.01" min="0.01" required oninput="calcular()"/>
-          <small id="refCompra" style="font-size:11px;color:var(--texto-sec);display:none">
-            Referencia catálogo: <span id="refCompraVal"></span>
-          </small>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Precio venta L <span style="color:red">*</span></label>
-          <input class="form-control" type="number" name="PrecioVenta" id="fPrecioVenta"
-            step="0.01" min="0.01" required/>
-          <small id="refVenta" style="font-size:11px;color:var(--texto-sec);display:none">
-            Referencia catálogo: <span id="refVentaVal"></span>
-          </small>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Cantidad <span style="color:red">*</span></label>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button type="button" class="btn-secondary btn-sm" onclick="ajustarCant(-1)">−</button>
-          <input class="form-control" type="number" name="StockInicial" id="fCantidad"
-            min="1" value="1" required oninput="calcular()" style="text-align:center;font-weight:700;font-size:16px;"/>
-          <button type="button" class="btn-secondary btn-sm" onclick="ajustarCant(1)">+</button>
-        </div>
-      </div>
-
-      <!-- Subtotal calculado -->
-      <div style="background:var(--morado-suave);border-radius:8px;padding:10px 14px;
-           margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:13px;color:var(--morado-texto)">Subtotal:</span>
-        <span id="lblSubtotal" style="font-size:18px;font-weight:700;color:var(--morado)">L 0.00</span>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">F. producción</label>
-          <input class="form-control" type="date" name="FechaProduccion"
-            value="@DateTime.Now.ToString("yyyy-MM-dd")" required/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">F. vencimiento</label>
-          <input class="form-control" type="date" name="FechaVencimiento"
-            value="@DateTime.Now.AddYears(1).ToString("yyyy-MM-dd")" required/>
-        </div>
-      </div>
-
-      <button type="submit" class="btn-primary" style="width:100%;justify-content:center;padding:10px;">
-        <i class="bi bi-plus-lg"></i> Agregar al ingreso
-      </button>
-    </form>
-  </div>
-
-  <!-- Panel derecho: Detalle del ingreso -->
+  <!-- Detalle del ingreso (solo lectura — los artículos se registran junto con el ingreso) -->
   <div class="card">
     <div class="card-header-bar">
       <span class="card-title">
@@ -132,8 +42,7 @@
     {
       <div style="text-align:center;padding:40px;color:var(--texto-sec);">
         <i class="bi bi-inbox" style="font-size:48px;display:block;margin-bottom:12px;"></i>
-        <p>Aún no hay artículos en este ingreso.</p>
-        <p style="font-size:13px;">Usa el panel de la izquierda para agregar artículos.</p>
+        <p>Este ingreso no tiene artículos registrados.</p>
       </div>
     }
     else
@@ -202,52 +111,3 @@
     }
   </div>
 </div>
-
-@section Scripts {
-<script>
-// Mostrar info de stock al seleccionar artículo
-function cargarPrecio(sel) {
-  const opt     = sel.options[sel.selectedIndex];
-  const stock   = parseInt(opt.dataset.stock)   || 0;
-  const cant    = parseInt(document.getElementById('fCantidad').value) || 1;
-  const pcompra = parseFloat(opt.dataset.pcompra) || 0;
-  const pventa  = parseFloat(opt.dataset.pventa)  || 0;
-
-  document.getElementById('stockInfo').style.display = opt.value ? 'block' : 'none';
-  document.getElementById('stockActual').textContent = stock;
-  document.getElementById('stockNuevo').textContent  = stock + cant;
-
-  if (opt.value && pcompra > 0) {
-    document.getElementById('fPrecioCompra').value = pcompra.toFixed(2);
-    document.getElementById('refCompra').style.display    = 'block';
-    document.getElementById('refCompraVal').textContent   = 'L. ' + pcompra.toFixed(2);
-  }
-  if (opt.value && pventa > 0) {
-    document.getElementById('fPrecioVenta').value = pventa.toFixed(2);
-    document.getElementById('refVenta').style.display     = 'block';
-    document.getElementById('refVentaVal').textContent    = 'L. ' + pventa.toFixed(2);
-  }
-  calcular();
-}
-
-function ajustarCant(delta) {
-  const inp = document.getElementById('fCantidad');
-  const val = Math.max(1, (parseInt(inp.value) || 1) + delta);
-  inp.value = val;
-  calcular();
-}
-
-function calcular() {
-  const precio = parseFloat(document.getElementById('fPrecioCompra').value) || 0;
-  const cant   = parseInt(document.getElementById('fCantidad').value)        || 0;
-  document.getElementById('lblSubtotal').textContent = 'L ' + (precio * cant).toFixed(2);
-
-  // Actualizar stock proyectado
-  const sel = document.getElementById('selArticulo');
-  if (sel.value) {
-    const stockAct = parseInt(sel.options[sel.selectedIndex].dataset.stock) || 0;
-    document.getElementById('stockNuevo').textContent = stockAct + cant;
-  }
-}
-</script>
-}

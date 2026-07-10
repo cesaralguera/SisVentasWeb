@@ -24,13 +24,15 @@
 @if (TempData["ResumenCierre"] != null)
 {
   var partes = TempData["ResumenCierre"]!.ToString()!.Split('|');
-  decimal montoIni   = decimal.Parse(partes[0]);
-  decimal totVentas  = decimal.Parse(partes[1]);
-  decimal totIng     = decimal.Parse(partes[2]);
-  decimal totEgr     = decimal.Parse(partes[3]);
-  decimal saldoEsp   = decimal.Parse(partes[4]);
-  decimal contado    = decimal.Parse(partes[5]);
-  decimal diferencia = decimal.Parse(partes[6]);
+  decimal montoIni     = decimal.Parse(partes[0]);
+  decimal totEfectivo  = decimal.Parse(partes[1]);
+  decimal totTarjeta   = decimal.Parse(partes[2]);
+  decimal totTransfer  = decimal.Parse(partes[3]);
+  decimal totIng       = decimal.Parse(partes[4]);
+  decimal totEgr       = decimal.Parse(partes[5]);
+  decimal saldoEsp     = decimal.Parse(partes[6]);
+  decimal contado      = decimal.Parse(partes[7]);
+  decimal diferencia   = decimal.Parse(partes[8]);
   <div class="card" style="border:2px solid var(--morado);margin-bottom:20px;">
     <div class="card-header-bar">
       <span class="card-title"><i class="bi bi-calculator" style="color:var(--morado)"></i> Resumen del cierre de caja</span>
@@ -39,11 +41,11 @@
     <div id="resumen-cierre" style="padding:8px 0;">
       <table style="width:100%;max-width:420px;border-collapse:collapse;font-size:14px;">
         <tr><td style="padding:6px 0;color:var(--texto-sec)">Fondo inicial</td>          <td style="text-align:right">L @montoIni.ToString("N2")</td></tr>
-        <tr><td style="padding:6px 0;color:var(--texto-sec)">+ Ventas del turno</td>     <td style="text-align:right;color:#27ae60">L @totVentas.ToString("N2")</td></tr>
+        <tr><td style="padding:6px 0;color:var(--texto-sec)">+ Ventas en efectivo</td>   <td style="text-align:right;color:#27ae60">L @totEfectivo.ToString("N2")</td></tr>
         <tr><td style="padding:6px 0;color:var(--texto-sec)">+ Ingresos manuales</td>    <td style="text-align:right;color:#27ae60">L @totIng.ToString("N2")</td></tr>
         <tr><td style="padding:6px 0;color:var(--texto-sec)">- Egresos del turno</td>    <td style="text-align:right;color:#e74c3c">L @totEgr.ToString("N2")</td></tr>
         <tr style="border-top:2px solid var(--borde)">
-          <td style="padding:8px 0;font-weight:700">Saldo esperado</td>
+          <td style="padding:8px 0;font-weight:700">Saldo esperado (efectivo)</td>
           <td style="text-align:right;font-weight:700">L @saldoEsp.ToString("N2")</td>
         </tr>
         <tr><td style="padding:6px 0;color:var(--texto-sec)">Efectivo contado</td>       <td style="text-align:right">L @contado.ToString("N2")</td></tr>
@@ -56,6 +58,13 @@
           </td>
         </tr>
       </table>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--borde);font-size:13px;color:var(--texto-sec)">
+        <strong>Otras formas de pago del turno (no forman parte del efectivo en caja):</strong>
+        <table style="width:100%;max-width:420px;margin-top:4px;">
+          <tr><td>Tarjeta</td><td style="text-align:right">L @totTarjeta.ToString("N2")</td></tr>
+          <tr><td>Transferencia</td><td style="text-align:right">L @totTransfer.ToString("N2")</td></tr>
+        </table>
+      </div>
     </div>
   </div>
 }

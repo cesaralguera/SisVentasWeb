@@ -62,6 +62,13 @@ namespace SisVentasWeb.Pages.Ventas
 
         public IActionResult OnPostAnular(int id)
         {
+            if (!User.IsInRole("Administrador"))
+            {
+                TempData["Mensaje"] = "Solo un Administrador puede anular ventas.";
+                TempData["EsError"] = true;
+                return RedirectToPage();
+            }
+
             var rpta = NVenta.Anular(id);
             TempData["Mensaje"] = rpta == "OK" ? "Venta anulada. El stock fue restaurado." : rpta;
             TempData["EsError"] = rpta != "OK";

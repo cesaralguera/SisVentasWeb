@@ -35,9 +35,16 @@ namespace SisVentasWeb.CapaDatos
             cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
             cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
             cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
-            cmd.ExecuteNonQuery();
-            a.Codigo = cmd.Parameters["@codigo"].Value?.ToString() ?? "";
-            return "OK";
+            try
+            {
+                cmd.ExecuteNonQuery();
+                a.Codigo = cmd.Parameters["@codigo"].Value?.ToString() ?? "";
+                return "OK";
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                return "No se puede guardar: la categoría o presentación seleccionada ya no existe.";
+            }
         }
 
         public string Editar(DArticulo a)
@@ -55,7 +62,14 @@ namespace SisVentasWeb.CapaDatos
             cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
             cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
             cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
-            return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";
+            try
+            {
+                return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                return "No se puede guardar: la categoría o presentación seleccionada ya no existe.";
+            }
         }
 
         public string Eliminar(int id)

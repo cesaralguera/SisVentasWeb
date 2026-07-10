@@ -58,7 +58,14 @@ namespace SisVentasWeb.CapaDatos
             using var cmd = new SqlCommand("speliminar_proveedor", con) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.Add(new SqlParameter("@idproveedor", SqlDbType.Int) { Value = id });
             try { return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se eliminó"; }
-            catch { return "No se puede eliminar: el proveedor tiene ingresos registrados."; }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                return "No se puede eliminar: el proveedor tiene ingresos registrados.";
+            }
+            catch (Exception ex)
+            {
+                return "Error al eliminar: " + ex.Message;
+            }
         }
 
         public DataTable Mostrar()

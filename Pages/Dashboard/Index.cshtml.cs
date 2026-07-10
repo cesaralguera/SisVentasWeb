@@ -46,8 +46,17 @@ namespace SisVentasWeb.Pages.Dashboard
             var permitidas = new HashSet<string> { "articulo", "cliente", "venta", "ingreso" };
             if (!permitidas.Contains(tabla)) return 0;
 
+            // Ventas anuladas e ingresos anulados no deben contar como movimientos
+            // reales, igual que en spdashboard_kpis (estado='ACTIVA'/'Activo').
+            var where = tabla switch
+            {
+                "venta"   => " WHERE estado = 'ACTIVA'",
+                "ingreso" => " WHERE estado = 'Activo'",
+                _         => ""
+            };
+
             using var con = Conexion.GetConnection();
-            using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {tabla}", con);
+            using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {tabla}{where}", con);
             con.Open();
             return (int)(cmd.ExecuteScalar() ?? 0);
         }

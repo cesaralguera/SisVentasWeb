@@ -18,6 +18,7 @@ namespace SisVentasWeb.Pages.Caja
         public DataTable Historial        { get; set; } = new();
 
         public decimal VentasAcumuladas   { get; set; }
+        public decimal VentasEfectivoAcumuladas { get; set; }
         public decimal IngresosAcumulados { get; set; }
         public decimal EgresosAcumulados  { get; set; }
         public decimal SaldoEstimado      { get; set; }
@@ -62,10 +63,11 @@ namespace SisVentasWeb.Pages.Caja
                     CajaAbierta        = estado.Rows[0];
                     var idCaja         = Convert.ToInt32(CajaAbierta["idcaja"]);
                     VentasAcumuladas   = Convert.ToDecimal(CajaAbierta["ventas_acumuladas"]);
+                    VentasEfectivoAcumuladas = Convert.ToDecimal(CajaAbierta["ventas_efectivo_acumuladas"]);
                     IngresosAcumulados = Convert.ToDecimal(CajaAbierta["ingresos_manuales"]);
                     EgresosAcumulados  = Convert.ToDecimal(CajaAbierta["egresos_acumulados"]);
                     SaldoEstimado      = Convert.ToDecimal(CajaAbierta["monto_inicial"])
-                                       + VentasAcumuladas + IngresosAcumulados - EgresosAcumulados;
+                                       + VentasEfectivoAcumuladas + IngresosAcumulados - EgresosAcumulados;
                     Movimientos        = NCaja.MovimientosTurno(idCaja);
                 }
 
@@ -115,7 +117,7 @@ namespace SisVentasWeb.Pages.Caja
                 {
                     var r = resumen.Rows[0];
                     TempData["ResumenCierre"] =
-                        $"{r["monto_inicial"]}|{r["total_ventas"]}|{r["total_ingresos"]}|{r["total_egresos"]}|{r["saldo_esperado"]}|{r["monto_contado"]}|{r["diferencia"]}";
+                        $"{r["monto_inicial"]}|{r["total_efectivo"]}|{r["total_tarjeta"]}|{r["total_transferencia"]}|{r["total_ingresos"]}|{r["total_egresos"]}|{r["saldo_esperado"]}|{r["monto_contado"]}|{r["diferencia"]}";
                 }
                 TempData["Mensaje"] = "Caja cerrada. Revisa el resumen del turno.";
                 TempData["EsError"] = false;

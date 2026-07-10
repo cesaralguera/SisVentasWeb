@@ -49,6 +49,20 @@ IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
         REFERENCES caja_punto(idcaja_punto);
 GO
 
+-- Desglose de ventas por forma de pago (para el cierre de caja)
+IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+               WHERE TABLE_NAME='caja' AND COLUMN_NAME='total_efectivo')
+    ALTER TABLE caja ADD total_efectivo DECIMAL(10,2) NOT NULL DEFAULT 0;
+GO
+IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+               WHERE TABLE_NAME='caja' AND COLUMN_NAME='total_tarjeta')
+    ALTER TABLE caja ADD total_tarjeta DECIMAL(10,2) NOT NULL DEFAULT 0;
+GO
+IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+               WHERE TABLE_NAME='caja' AND COLUMN_NAME='total_transferencia')
+    ALTER TABLE caja ADD total_transferencia DECIMAL(10,2) NOT NULL DEFAULT 0;
+GO
+
 -- =============================================
 -- 2. Tabla caja_movimiento (egresos e ingresos)
 -- =============================================
@@ -125,13 +139,27 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @total_ventas     DECIMAL(10,2) = 0;
-    DECLARE @total_ingresos_m DECIMAL(10,2) = 0;
-    DECLARE @total_egresos    DECIMAL(10,2) = 0;
-    DECLARE @monto_inicial    DECIMAL(10,2);
+    DECLARE @total_ventas        DECIMAL(10,2) = 0;
+    DECLARE @total_efectivo      DECIMAL(10,2) = 0;
+    DECLARE @total_tarjeta       DECIMAL(10,2) = 0;
+    DECLARE @total_transferencia DECIMAL(10,2) = 0;
+    DECLARE @total_ingresos_m    DECIMAL(10,2) = 0;
+    DECLARE @total_egresos       DECIMAL(10,2) = 0;
+    DECLARE @monto_inicial       DECIMAL(10,2);
 
+    -- Total de ventas (todas las formas de pago, solo informativo)
     SELECT @total_ventas = ISNULL(SUM(total), 0)
     FROM venta WHERE idcaja = @idcaja AND estado = 'ACTIVA';
+
+    -- Desglose por forma de pago: solo EFECTIVO representa dinero fisico en caja
+    SELECT @total_efectivo = ISNULL(SUM(total), 0)
+    FROM venta WHERE idcaja = @idcaja AND estado = 'ACTIVA' AND tipo_pago = 'EFECTIVO';
+
+    SELECT @total_tarjeta = ISNULL(SUM(total), 0)
+    FROM venta WHERE idcaja = @idcaja AND estado = 'ACTIVA' AND tipo_pago = 'TARJETA';
+
+    SELECT @total_transferencia = ISNULL(SUM(total), 0)
+    FROM venta WHERE idcaja = @idcaja AND estado = 'ACTIVA' AND tipo_pago = 'TRANSFERENCIA';
 
     SELECT @total_ingresos_m = ISNULL(SUM(monto), 0)
     FROM caja_movimiento WHERE idcaja = @idcaja AND tipo = 'INGRESO';
@@ -141,31 +169,39 @@ BEGIN
 
     SELECT @monto_inicial = monto_inicial FROM caja WHERE idcaja = @idcaja;
 
+    -- El saldo esperado en efectivo SOLO considera ventas pagadas en efectivo;
+    -- las ventas con tarjeta/transferencia no representan dinero fisico en caja.
     DECLARE @saldo_esperado DECIMAL(10,2) =
-        @monto_inicial + @total_ventas + @total_ingresos_m - @total_egresos;
+        @monto_inicial + @total_efectivo + @total_ingresos_m - @total_egresos;
 
     DECLARE @diferencia DECIMAL(10,2) = @monto_contado - @saldo_esperado;
 
     UPDATE caja SET
-        fecha_cierre     = GETDATE(),
-        monto_contado    = @monto_contado,
-        total_ventas     = @total_ventas,
-        total_ingresos_m = @total_ingresos_m,
-        total_egresos    = @total_egresos,
-        saldo_esperado   = @saldo_esperado,
-        diferencia       = @diferencia,
-        observaciones    = @observaciones,
-        estado           = 'CERRADA'
+        fecha_cierre        = GETDATE(),
+        monto_contado       = @monto_contado,
+        total_ventas        = @total_ventas,
+        total_efectivo      = @total_efectivo,
+        total_tarjeta       = @total_tarjeta,
+        total_transferencia = @total_transferencia,
+        total_ingresos_m    = @total_ingresos_m,
+        total_egresos       = @total_egresos,
+        saldo_esperado      = @saldo_esperado,
+        diferencia          = @diferencia,
+        observaciones       = @observaciones,
+        estado              = 'CERRADA'
     WHERE idcaja = @idcaja;
 
     SELECT
-        @monto_inicial    AS monto_inicial,
-        @total_ventas     AS total_ventas,
-        @total_ingresos_m AS total_ingresos,
-        @total_egresos    AS total_egresos,
-        @saldo_esperado   AS saldo_esperado,
-        @monto_contado    AS monto_contado,
-        @diferencia       AS diferencia;
+        @monto_inicial        AS monto_inicial,
+        @total_ventas         AS total_ventas,
+        @total_efectivo       AS total_efectivo,
+        @total_tarjeta        AS total_tarjeta,
+        @total_transferencia  AS total_transferencia,
+        @total_ingresos_m     AS total_ingresos,
+        @total_egresos        AS total_egresos,
+        @saldo_esperado       AS saldo_esperado,
+        @monto_contado        AS monto_contado,
+        @diferencia           AS diferencia;
 END
 GO
 
@@ -220,6 +256,8 @@ BEGIN
         c.fecha_apertura,
         c.monto_inicial,
         ISNULL(SUM(CASE WHEN v.estado = 'ACTIVA' THEN v.total ELSE 0 END), 0) AS ventas_acumuladas,
+        ISNULL(SUM(CASE WHEN v.estado = 'ACTIVA' AND v.tipo_pago = 'EFECTIVO'
+                         THEN v.total ELSE 0 END), 0)                        AS ventas_efectivo_acumuladas,
         ISNULL((SELECT SUM(monto) FROM caja_movimiento
                 WHERE idcaja = c.idcaja AND tipo = 'INGRESO'), 0)            AS ingresos_manuales,
         ISNULL((SELECT SUM(monto) FROM caja_movimiento

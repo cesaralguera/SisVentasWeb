@@ -6,7 +6,7 @@ using SisVentasWeb.CapaDatos;
 
 namespace SisVentasWeb.Pages.Empresa
 {
-    [Authorize]
+    [Authorize(Roles = "Administrador")]
     public class IndexModel : PageModel
     {
         public DataRow   Empresa      { get; set; } = null!;

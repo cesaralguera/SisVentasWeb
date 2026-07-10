@@ -1,6 +1,13 @@
 -- =============================================
 -- Agregar campo STOCK_MINIMO a la tabla articulo
 -- =============================================
+-- NOTA DE ORDEN DE EJECUCION: el ALTER TABLE de abajo (columna
+-- 'stock_minimo') sigue vigente. Los ALTER PROCEDURE de spinsertar_articulo/
+-- speditar_articulo/spmostrar_articulo/spbuscar_articulo_nombre de ESTE
+-- archivo quedaron SUPERADOS — ver SQL_Precios_Articulo.sql (mostrar/buscar,
+-- version vigente) y SQL_Numeracion.sql (insertar/editar, con @codigo
+-- autogenerado por el sistema en vez de recibirse como parametro).
+-- =============================================
 
 -- 1. Agregar columna (default 5 para todos los registros existentes)
 ALTER TABLE articulo

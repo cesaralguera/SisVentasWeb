@@ -29,7 +29,7 @@
 <div style="background:var(--morado-suave);border:1px solid var(--borde);border-radius:10px;
      padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--morado-texto)">
   <i class="bi bi-info-circle" style="font-size:16px;color:var(--morado)"></i>
-  <span>El stock de cada artículo se actualiza automáticamente al agregar artículos al detalle de un ingreso.</span>
+  <span>Arma el ingreso completo (comprobante + artículos) y guárdalo de una sola vez. El stock se actualiza al confirmar.</span>
 </div>
 
 <div class="card">
@@ -80,17 +80,19 @@
   </div>
 </div>
 
-<!-- Modal Nuevo Ingreso -->
+<!-- Modal Nuevo Ingreso (comprobante + articulos en un solo paso) -->
 <div class="modal-overlay" id="modalNuevo">
-  <div class="modal-box" style="max-width:560px">
+  <div class="modal-box" style="max-width:820px">
     <div class="modal-header">
       <span class="modal-title"><i class="bi bi-cart-plus"></i> Registrar nuevo ingreso</span>
-      <button class="modal-close" onclick="document.getElementById('modalNuevo').classList.remove('show')">&#x2715;</button>
+      <button class="modal-close" onclick="cerrarModalNuevo()">&#x2715;</button>
     </div>
     <p style="font-size:13px;color:var(--texto-sec);margin-bottom:16px;">
-      Completa los datos del comprobante. Luego agregarás los artículos al detalle.
+      Completa el comprobante, agrega los artículos al carrito y guarda todo de una sola vez.
     </p>
-    <form method="post" asp-page-handler="Guardar">
+    <form method="post" asp-page-handler="GuardarCompleto" id="formIngresoCompleto">
+      <input type="hidden" id="carritoIngresoJson" name="CarritoJson"/>
+
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Proveedor</label>
@@ -132,9 +134,6 @@
           <label class="form-label">ISV en factura del proveedor (%)</label>
           <input class="form-control" type="number" name="Igv" step="0.01" value="15.00" required
                  title="Porcentaje de ISV que aparece en la factura de compra del proveedor. Use 0 si la factura no incluye ISV."/>
-          <small style="color:var(--texto-sec);font-size:11px">
-            15% estándar Honduras · 0% si es compra sin ISV (granos, verduras, etc.)
-          </small>
         </div>
       </div>
       <div class="form-group">
@@ -144,13 +143,171 @@
           <option value="Anulado">Anulado</option>
         </select>
       </div>
+
+      <hr style="border-color:var(--borde);margin:18px 0;"/>
+
+      <div class="card-title" style="margin-bottom:10px;">
+        <i class="bi bi-box-seam" style="color:var(--morado)"></i> Artículos del ingreso
+      </div>
+
+      <div style="background:var(--morado-suave);border-radius:8px;padding:14px;margin-bottom:14px;">
+        <div class="form-row">
+          <div class="form-group" style="grid-column:span 2;">
+            <label class="form-label">Artículo</label>
+            <select class="form-control" id="selArticuloIng" onchange="cargarPrecioIng(this)">
+              <option value="">— Seleccione un artículo —</option>
+              @foreach (System.Data.DataRow a in Model.Articulos.Rows)
+              {
+                <option value="@a["idarticulo"]"
+                  data-nombre="@a["nombre"]"
+                  data-stock="@a["Cantidad_Stock"]"
+                  data-pcompra="@a["precio_compra"]"
+                  data-pventa="@a["precio_venta"]">
+                  @a["nombre"] — Stock: @a["Cantidad_Stock"]
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Precio compra L</label>
+            <input class="form-control" type="number" id="fPrecioCompraIng" step="0.01" min="0.01"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Precio venta L</label>
+            <input class="form-control" type="number" id="fPrecioVentaIng" step="0.01" min="0.01"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Cantidad</label>
+            <input class="form-control" type="number" id="fCantidadIng" min="1" value="1"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">F. producción</label>
+            <input class="form-control" type="date" id="fProduccionIng" value="@DateTime.Now.ToString("yyyy-MM-dd")"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">F. vencimiento</label>
+            <input class="form-control" type="date" id="fVencimientoIng" value="@DateTime.Now.AddYears(1).ToString("yyyy-MM-dd")"/>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" style="width:100%;justify-content:center;" onclick="agregarAlCarritoIngreso()">
+          <i class="bi bi-plus-lg"></i> Agregar al carrito
+        </button>
+      </div>
+
+      <div class="table-wrap" style="max-height:220px;margin-bottom:10px;">
+        <table class="siif-table" id="tablaCarritoIng">
+          <thead>
+            <tr><th>Artículo</th><th>P. Compra</th><th>P. Venta</th><th>Cant.</th><th>Subtotal</th><th></th></tr>
+          </thead>
+          <tbody id="tbodyCarritoIng">
+            <tr id="filaVaciaIng"><td colspan="6" style="text-align:center;color:var(--texto-sec)">Carrito vacío</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="text-align:right;font-weight:700;color:var(--morado);margin-bottom:16px;">
+        Total: L <span id="totalCarritoIng">0.00</span>
+      </div>
+
       <div class="modal-footer">
-        <button type="button" class="btn-secondary"
-          onclick="document.getElementById('modalNuevo').classList.remove('show')">Cancelar</button>
-        <button type="submit" class="btn-primary">
-          <i class="bi bi-arrow-right-circle"></i> Continuar → Agregar artículos
+        <button type="button" class="btn-secondary" onclick="cerrarModalNuevo()">Cancelar</button>
+        <button type="submit" class="btn-primary" onclick="return prepararEnvioIngreso()">
+          <i class="bi bi-save"></i> Guardar ingreso completo
         </button>
       </div>
     </form>
   </div>
 </div>
+
+@section Scripts {
+<script>
+var carritoIngreso = []; // [{ Idarticulo, Nombre, PrecioCompra, PrecioVenta, Cantidad, FechaProduccion, FechaVencimiento }]
+
+function cerrarModalNuevo() {
+  document.getElementById('modalNuevo').classList.remove('show');
+}
+
+function cargarPrecioIng(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt.value) return;
+  const pcompra = parseFloat(opt.dataset.pcompra) || 0;
+  const pventa  = parseFloat(opt.dataset.pventa)  || 0;
+  if (pcompra > 0) document.getElementById('fPrecioCompraIng').value = pcompra.toFixed(2);
+  if (pventa  > 0) document.getElementById('fPrecioVentaIng').value  = pventa.toFixed(2);
+}
+
+function agregarAlCarritoIngreso() {
+  const sel = document.getElementById('selArticuloIng');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt.value) { alert('Selecciona un artículo.'); return; }
+
+  const precioCompra = parseFloat(document.getElementById('fPrecioCompraIng').value);
+  const precioVenta  = parseFloat(document.getElementById('fPrecioVentaIng').value);
+  const cantidad     = parseInt(document.getElementById('fCantidadIng').value);
+  const fProduccion  = document.getElementById('fProduccionIng').value;
+  const fVencimiento = document.getElementById('fVencimientoIng').value;
+
+  if (!precioCompra || precioCompra <= 0) { alert('Ingresa un precio de compra válido.'); return; }
+  if (!precioVenta  || precioVenta  <= 0) { alert('Ingresa un precio de venta válido.'); return; }
+  if (!cantidad || cantidad <= 0) { alert('Ingresa una cantidad válida.'); return; }
+
+  carritoIngreso.push({
+    Idarticulo: parseInt(opt.value),
+    Nombre: opt.dataset.nombre,
+    PrecioCompra: precioCompra,
+    PrecioVenta: precioVenta,
+    Cantidad: cantidad,
+    FechaProduccion: fProduccion,
+    FechaVencimiento: fVencimiento
+  });
+
+  renderCarritoIngreso();
+
+  // Reset campos de captura (deja seleccionado el articulo para agregar otro lote si se desea)
+  document.getElementById('fCantidadIng').value = 1;
+}
+
+function quitarDelCarritoIngreso(idx) {
+  carritoIngreso.splice(idx, 1);
+  renderCarritoIngreso();
+}
+
+function renderCarritoIngreso() {
+  const tbody = document.getElementById('tbodyCarritoIng');
+  if (carritoIngreso.length === 0) {
+    tbody.innerHTML = '<tr id="filaVaciaIng"><td colspan="6" style="text-align:center;color:var(--texto-sec)">Carrito vacío</td></tr>';
+    document.getElementById('totalCarritoIng').textContent = '0.00';
+    return;
+  }
+
+  let html = '';
+  let total = 0;
+  carritoIngreso.forEach(function (item, idx) {
+    const subtotal = item.PrecioCompra * item.Cantidad;
+    total += subtotal;
+    html += '<tr>' +
+      '<td>' + item.Nombre + '</td>' +
+      '<td>L ' + item.PrecioCompra.toFixed(2) + '</td>' +
+      '<td>L ' + item.PrecioVenta.toFixed(2) + '</td>' +
+      '<td>' + item.Cantidad + '</td>' +
+      '<td><strong>L ' + subtotal.toFixed(2) + '</strong></td>' +
+      '<td><button type="button" class="btn-danger btn-sm" onclick="quitarDelCarritoIngreso(' + idx + ')"><i class="bi bi-trash"></i></button></td>' +
+      '</tr>';
+  });
+  tbody.innerHTML = html;
+  document.getElementById('totalCarritoIng').textContent = total.toFixed(2);
+}
+
+function prepararEnvioIngreso() {
+  if (carritoIngreso.length === 0) {
+    alert('Agrega al menos un artículo al carrito antes de guardar.');
+    return false;
+  }
+  document.getElementById('carritoIngresoJson').value = JSON.stringify(carritoIngreso);
+  return true;
+}
+</script>
+}

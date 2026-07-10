@@ -9,6 +9,13 @@ namespace SisVentasWeb.Pages.Login
 {
     public class IndexModel : PageModel
     {
+        private readonly ILogger<IndexModel> _logger;
+
+        public IndexModel(ILogger<IndexModel> logger)
+        {
+            _logger = logger;
+        }
+
         public string Error { get; set; } = "";
         private int _intentos => HttpContext.Session.GetInt32("intentos") ?? 0;
 
@@ -80,7 +87,8 @@ namespace SisVentasWeb.Pages.Login
             }
             catch (Exception ex)
             {
-                Error = "Error al conectar: " + ex.Message;
+                _logger.LogError(ex, "Error al procesar el inicio de sesión para el usuario {Usuario}", usuario);
+                Error = "No se pudo iniciar sesión. Intente nuevamente en unos minutos o contacte al administrador del sistema.";
                 return Page();
             }
         }

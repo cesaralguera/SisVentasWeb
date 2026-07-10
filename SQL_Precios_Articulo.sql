@@ -1,6 +1,14 @@
 -- =============================================
 -- Agregar PRECIO_COMPRA y PRECIO_VENTA a articulo
 -- =============================================
+-- NOTA DE ORDEN DE EJECUCION: el ALTER TABLE de abajo (columnas
+-- precio_compra/precio_venta), y los SP spmostrar_articulo/
+-- spbuscar_articulo_nombre de este archivo, son la version VIGENTE (no
+-- superada por ningun script posterior). Solo spinsertar_articulo/
+-- speditar_articulo de ESTE archivo quedaron SUPERADOS por
+-- SQL_Numeracion.sql, que autogenera el @codigo en vez de recibirlo como
+-- parametro de entrada.
+-- =============================================
 
 ALTER TABLE articulo
     ADD precio_compra DECIMAL(10,2) NOT NULL DEFAULT 0,

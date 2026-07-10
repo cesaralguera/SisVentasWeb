@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Data;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using SisVentasWeb.CapaDatos;
 using SisVentasWeb.CapaNegocio;
@@ -13,6 +14,7 @@ namespace SisVentasWeb.Pages.Ingresos
     {
         public DataTable Ingresos      { get; set; } = new();
         public DataTable Proveedores   { get; set; } = new();
+        public DataTable Articulos     { get; set; } = new();
         public decimal   TotalGeneral  { get; set; }
         public int       TotalUnidades { get; set; }
 
@@ -20,6 +22,7 @@ namespace SisVentasWeb.Pages.Ingresos
         {
             Ingresos    = NIngreso.Mostrar();
             Proveedores = new DProveedor().Mostrar();
+            Articulos   = GetArticulosConStock();
 
             foreach (DataRow row in Ingresos.Rows)
                 if (row["Total"] != DBNull.Value)
@@ -32,10 +35,45 @@ namespace SisVentasWeb.Pages.Ingresos
             TotalUnidades = (int)(cmd.ExecuteScalar() ?? 0);
         }
 
-        public IActionResult OnPostGuardar(int Idproveedor, DateTime Fecha, string TipoComprobante,
-            string Serie, string Correlativo, decimal Igv, string Estado)
+        // Artículos con su stock actual para el selector del carrito
+        private static DataTable GetArticulosConStock()
         {
-            // Obtener idtrabajador del usuario logueado
+            var dt = new DataTable();
+            using var con = Conexion.GetConnection();
+            var sql = @"
+                SELECT a.idarticulo, a.nombre,
+                    ISNULL(a.precio_compra, 0) AS precio_compra,
+                    ISNULL(a.precio_venta,  0) AS precio_venta,
+                    ISNULL(SUM(di.stock_actual), 0) AS Cantidad_Stock
+                FROM articulo a
+                LEFT JOIN detalle_ingreso di ON a.idarticulo = di.idarticulo
+                GROUP BY a.idarticulo, a.nombre, a.precio_compra, a.precio_venta
+                ORDER BY a.nombre";
+            new SqlDataAdapter(new SqlCommand(sql, con)).Fill(dt);
+            return dt;
+        }
+
+        public IActionResult OnPostGuardarCompleto(
+            string   CarritoJson,
+            int      Idproveedor,
+            DateTime Fecha,
+            string   TipoComprobante,
+            string   Serie,
+            string   Correlativo,
+            decimal  Igv,
+            string   Estado)
+        {
+            List<CarritoItem>? items;
+            try { items = JsonSerializer.Deserialize<List<CarritoItem>>(CarritoJson); }
+            catch { items = null; }
+
+            if (items == null || items.Count == 0)
+            {
+                TempData["Mensaje"] = "Debes agregar al menos un artículo al ingreso.";
+                TempData["EsError"] = true;
+                return RedirectToPage();
+            }
+
             var idTrabajador = int.TryParse(User.FindFirst(
                 System.Security.Claims.ClaimTypes.Name)?.Value, out int id) ? id : 1;
 
@@ -50,19 +88,30 @@ namespace SisVentasWeb.Pages.Ingresos
                 Igv             = Igv,
                 Estado          = Estado
             };
+
+            var detalles = items.Select(it => new DDetalleIngreso
+            {
+                Idarticulo        = it.Idarticulo,
+                PrecioCompra      = it.PrecioCompra,
+                PrecioVenta       = it.PrecioVenta,
+                StockInicial      = it.Cantidad,
+                StockActual       = it.Cantidad,
+                FechaProduccion   = it.FechaProduccion,
+                FechaVencimiento  = it.FechaVencimiento
+            }).ToList();
+
             try
             {
-                var newId = NIngreso.Insertar(ingreso);
-                TempData["Mensaje"] = "Ingreso registrado. Ahora agrega los artículos.";
+                var newId = NIngreso.InsertarCompleto(ingreso, detalles);
+                TempData["Mensaje"] = $"Ingreso #{newId} registrado con {detalles.Count} artículo(s). Stock actualizado.";
                 TempData["EsError"] = false;
-                return RedirectToPage("Detalle", new { id = newId });
             }
             catch (Exception ex)
             {
-                TempData["Mensaje"] = "Error: " + ex.Message;
+                TempData["Mensaje"] = "Error al registrar el ingreso: " + ex.Message;
                 TempData["EsError"] = true;
-                return RedirectToPage();
             }
+            return RedirectToPage();
         }
 
         public IActionResult OnPostEliminar(int id)
@@ -72,5 +121,9 @@ namespace SisVentasWeb.Pages.Ingresos
             TempData["EsError"] = rpta != "OK";
             return RedirectToPage();
         }
+
+        // Clase interna para deserialización del carrito
+        private record CarritoItem(int Idarticulo, string Nombre, decimal PrecioCompra, decimal PrecioVenta,
+            int Cantidad, DateTime FechaProduccion, DateTime FechaVencimiento);
     }
 }

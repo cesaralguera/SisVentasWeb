@@ -1,6 +1,14 @@
 -- =============================================
 -- Agregar campo ESTADO a la tabla articulo
 -- =============================================
+-- NOTA DE ORDEN DE EJECUCION: el ALTER TABLE de abajo (columna 'estado')
+-- sigue vigente. Los ALTER PROCEDURE de spinsertar_articulo/speditar_articulo/
+-- spmostrar_articulo/spbuscar_articulo_nombre de ESTE archivo quedaron
+-- SUPERADOS por versiones posteriores — ver SQL_StockMinimo_Articulo.sql,
+-- SQL_Precios_Articulo.sql y SQL_Numeracion.sql para las definiciones
+-- vigentes de esos procedimientos (agregan columnas que este archivo no
+-- conoce todavia).
+-- =============================================
 
 -- 1. Agregar columna estado (1 = Activo, 0 = Inactivo)
 ALTER TABLE articulo

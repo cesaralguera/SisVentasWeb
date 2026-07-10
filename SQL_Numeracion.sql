@@ -4,6 +4,7 @@
 -- cualquier documento que requiera numeracion SAR
 -- =============================================
 
+IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'numeracion')
 CREATE TABLE numeracion (
     id_numeracion          INT           IDENTITY(1,1) PRIMARY KEY,
     tipo                   VARCHAR(30)   NOT NULL UNIQUE,   -- 'ARTICULO', 'FACTURA', etc.
@@ -24,10 +25,12 @@ CREATE TABLE numeracion (
 GO
 
 -- Registro inicial para articulos
+IF NOT EXISTS (SELECT 1 FROM numeracion WHERE tipo = 'ARTICULO')
 INSERT INTO numeracion (tipo, descripcion, siguiente_numero, longitud_numero, estado)
 VALUES ('ARTICULO', 'Código de artículo', 1, 6, 1);
 
 -- Registro inicial para facturas (se configuran datos SAR desde la pantalla)
+IF NOT EXISTS (SELECT 1 FROM numeracion WHERE tipo = 'FACTURA')
 INSERT INTO numeracion (tipo, descripcion, siguiente_numero, longitud_numero, estado)
 VALUES ('FACTURA', 'Numeración de facturas (SAR)', 1, 8, 1);
 GO
@@ -35,7 +38,7 @@ GO
 -- =============================================
 -- SP: Generar código (uso interno en otros SPs)
 -- =============================================
-CREATE PROCEDURE spgenerarcodigo
+CREATE OR ALTER PROCEDURE spgenerarcodigo
     @tipo   VARCHAR(30),
     @codigo VARCHAR(20) OUTPUT
 AS
@@ -62,7 +65,7 @@ GO
 -- =============================================
 -- SP: Mostrar numeraciones
 -- =============================================
-CREATE PROCEDURE spmostrar_numeracion
+CREATE OR ALTER PROCEDURE spmostrar_numeracion
 AS
 BEGIN
     SELECT id_numeracion, tipo, descripcion, siguiente_numero, longitud_numero,
@@ -75,8 +78,12 @@ GO
 
 -- =============================================
 -- SP: Editar numeracion
+-- FIX seguridad: impide retroceder el correlativo
+-- (siguiente_numero) respecto al valor almacenado,
+-- lo que causaria reutilizar un numero de factura
+-- ya emitido.
 -- =============================================
-CREATE PROCEDURE speditar_numeracion
+CREATE OR ALTER PROCEDURE speditar_numeracion
     @id_numeracion          INT,
     @descripcion            VARCHAR(100),
     @siguiente_numero       INT,
@@ -91,6 +98,27 @@ CREATE PROCEDURE speditar_numeracion
     @estado                 BIT           = 1
 AS
 BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @siguiente_numero_actual INT;
+
+    SELECT @siguiente_numero_actual = siguiente_numero
+    FROM   numeracion
+    WHERE  id_numeracion = @id_numeracion;
+
+    IF @siguiente_numero_actual IS NULL
+    BEGIN
+        RAISERROR('La numeración indicada no existe.', 16, 1);
+        RETURN;
+    END
+
+    IF @siguiente_numero < @siguiente_numero_actual
+    BEGIN
+        RAISERROR('El siguiente número (%d) no puede ser menor al correlativo actual (%d).', 16, 1,
+                   @siguiente_numero, @siguiente_numero_actual);
+        RETURN;
+    END
+
     UPDATE numeracion SET
         descripcion            = @descripcion,
         siguiente_numero       = @siguiente_numero,
@@ -112,7 +140,7 @@ GO
 -- Actualizar spinsertar_articulo
 -- El codigo ahora lo genera el sistema
 -- =============================================
-ALTER PROCEDURE spinsertar_articulo
+CREATE OR ALTER PROCEDURE spinsertar_articulo
     @idarticulo     INT          OUTPUT,
     @codigo         VARCHAR(20)  OUTPUT,   -- devuelve el codigo generado
     @nombre         VARCHAR(70),
@@ -147,7 +175,7 @@ GO
 -- Actualizar speditar_articulo
 -- El codigo NO cambia al editar
 -- =============================================
-ALTER PROCEDURE speditar_articulo
+CREATE OR ALTER PROCEDURE speditar_articulo
     @idarticulo     INT,
     @nombre         VARCHAR(70),
     @descripcion    VARCHAR(200)  = NULL,

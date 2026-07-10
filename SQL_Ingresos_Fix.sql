@@ -40,6 +40,9 @@ CREATE PROC spinsertar_detalle_ingreso
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRANSACTION;
 
     INSERT INTO detalle_ingreso
         (idingreso, idarticulo, precio_compra, precio_venta,
@@ -55,6 +58,8 @@ BEGIN
         precio_compra = @precio_compra,
         precio_venta  = @precio_venta
     WHERE idarticulo = @idarticulo;
+
+    COMMIT TRANSACTION;
 END
 GO
 

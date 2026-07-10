@@ -52,7 +52,8 @@ AS
     LEFT JOIN proveedor       p  ON p.idproveedor  = i.idproveedor
     LEFT JOIN trabajador      t  ON t.idtrabajador = i.idtrabajador
     LEFT JOIN detalle_ingreso di ON di.idingreso   = i.idingreso
-    WHERE (@desde IS NULL OR CAST(i.fecha AS DATE) >= @desde)
+    WHERE i.estado = 'Activo'
+      AND (@desde IS NULL OR CAST(i.fecha AS DATE) >= @desde)
       AND (@hasta IS NULL OR CAST(i.fecha AS DATE) <= @hasta)
     GROUP BY i.idingreso, p.razon_social, t.nombre, t.apellidos,
              i.fecha, i.tipo_comprobante, i.serie, i.correlativo, i.igv, i.estado
@@ -101,7 +102,8 @@ AS
         MAX(CAST(v.fecha AS DATE))                                  AS ultima_compra
     FROM venta v
     LEFT JOIN cliente c ON c.idcliente = v.idcliente
-    WHERE (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
+    WHERE v.estado = 'ACTIVA'
+      AND (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
       AND (@hasta IS NULL OR CAST(v.fecha AS DATE) <= @hasta)
     GROUP BY c.codigo, c.nombre, c.apellidos, c.telefono
     ORDER BY total_comprado DESC
@@ -147,7 +149,8 @@ AS
         COUNT(v.idventa)      AS num_ventas,
         SUM(v.total)          AS total
     FROM venta v
-    WHERE (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
+    WHERE v.estado = 'ACTIVA'
+      AND (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
       AND (@hasta IS NULL OR CAST(v.fecha AS DATE) <= @hasta)
     GROUP BY CAST(v.fecha AS DATE)
     ORDER BY dia

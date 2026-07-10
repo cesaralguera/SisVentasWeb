@@ -15,22 +15,58 @@ namespace SisVentasWeb.CapaDatos
         public decimal  Igv              { get; set; }
         public string   Estado           { get; set; } = "";
 
-        public int Insertar(DIngreso i)
+        // Inserta cabecera + lista de detalles en una sola transaccion.
+        // Devuelve el idingreso, o lanza excepcion (con rollback) si algo falla.
+        public int InsertarCompleto(DIngreso i, List<DDetalleIngreso> detalles)
         {
-            using var con = Conexion.GetConnection(); con.Open();
-            using var cmd = new SqlCommand("spinsertar_ingreso", con) { CommandType = CommandType.StoredProcedure };
-            var outId = new SqlParameter("@idingreso", SqlDbType.Int) { Direction = ParameterDirection.Output };
-            cmd.Parameters.Add(outId);
-            cmd.Parameters.Add(new SqlParameter("@idtrabajador",     SqlDbType.Int)          { Value = i.Idtrabajador });
-            cmd.Parameters.Add(new SqlParameter("@idproveedor",      SqlDbType.Int)          { Value = i.Idproveedor });
-            cmd.Parameters.Add(new SqlParameter("@fecha",            SqlDbType.Date)         { Value = i.Fecha });
-            cmd.Parameters.Add(new SqlParameter("@tipo_comprobante", SqlDbType.VarChar, 20)  { Value = i.TipoComprobante });
-            cmd.Parameters.Add(new SqlParameter("@serie",            SqlDbType.VarChar, 4)   { Value = i.Serie });
-            cmd.Parameters.Add(new SqlParameter("@correlativo",      SqlDbType.VarChar, 7)   { Value = i.Correlativo });
-            cmd.Parameters.Add(new SqlParameter("@igv",              SqlDbType.Decimal)      { Value = i.Igv, Precision = 4, Scale = 2 });
-            cmd.Parameters.Add(new SqlParameter("@estado",           SqlDbType.VarChar, 7)   { Value = i.Estado });
-            cmd.ExecuteNonQuery();
-            return Convert.ToInt32(outId.Value);
+            using var con = Conexion.GetConnection();
+            con.Open();
+            using var tx = con.BeginTransaction();
+            try
+            {
+                // 1. Cabecera
+                using var cmd = new SqlCommand("spinsertar_ingreso", con, tx) { CommandType = CommandType.StoredProcedure };
+                var outId = new SqlParameter("@idingreso", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                cmd.Parameters.Add(outId);
+                cmd.Parameters.Add(new SqlParameter("@idtrabajador",     SqlDbType.Int)          { Value = i.Idtrabajador });
+                cmd.Parameters.Add(new SqlParameter("@idproveedor",      SqlDbType.Int)          { Value = i.Idproveedor });
+                cmd.Parameters.Add(new SqlParameter("@fecha",            SqlDbType.Date)         { Value = i.Fecha });
+                cmd.Parameters.Add(new SqlParameter("@tipo_comprobante", SqlDbType.VarChar, 20)  { Value = i.TipoComprobante });
+                cmd.Parameters.Add(new SqlParameter("@serie",            SqlDbType.VarChar, 4)   { Value = i.Serie });
+                cmd.Parameters.Add(new SqlParameter("@correlativo",      SqlDbType.VarChar, 7)   { Value = i.Correlativo });
+                cmd.Parameters.Add(new SqlParameter("@igv",              SqlDbType.Decimal)      { Value = i.Igv, Precision = 4, Scale = 2 });
+                cmd.Parameters.Add(new SqlParameter("@estado",           SqlDbType.VarChar, 7)   { Value = i.Estado });
+                cmd.ExecuteNonQuery();
+
+                var idingreso = Convert.ToInt32(outId.Value);
+
+                // 2. Detalles
+                foreach (var d in detalles)
+                {
+                    using var cmd2 = new SqlCommand("spinsertar_detalle_ingreso", con, tx) { CommandType = CommandType.StoredProcedure };
+                    cmd2.Parameters.Add(new SqlParameter("@iddetalle_ingreso", SqlDbType.Int)   { Direction = ParameterDirection.Output });
+                    cmd2.Parameters.Add(new SqlParameter("@idingreso",         SqlDbType.Int)   { Value = idingreso });
+                    cmd2.Parameters.Add(new SqlParameter("@idarticulo",        SqlDbType.Int)   { Value = d.Idarticulo });
+                    cmd2.Parameters.Add(new SqlParameter("@precio_compra",     SqlDbType.Money) { Value = d.PrecioCompra });
+                    cmd2.Parameters.Add(new SqlParameter("@precio_venta",      SqlDbType.Money) { Value = d.PrecioVenta });
+                    cmd2.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Int)   { Value = d.StockInicial });
+                    cmd2.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Int)   { Value = d.StockActual });
+                    cmd2.Parameters.Add(new SqlParameter("@fecha_produccion",  SqlDbType.Date)  { Value = d.FechaProduccion });
+                    cmd2.Parameters.Add(new SqlParameter("@fecha_vencimiento", SqlDbType.Date)  { Value = d.FechaVencimiento });
+                    cmd2.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return idingreso;
+            }
+            catch
+            {
+                // spinsertar_detalle_ingreso usa SET XACT_ABORT ON: un error ahi
+                // puede dejar la transaccion ya deshecha por SQL Server antes de
+                // llegar aqui, por lo que el Rollback explicito se protege aparte.
+                try { tx.Rollback(); } catch { /* la transaccion ya fue revertida */ }
+                throw;
+            }
         }
 
         public string Eliminar(int id)
@@ -39,7 +75,14 @@ namespace SisVentasWeb.CapaDatos
             using var cmd = new SqlCommand("speliminar_ingreso", con) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.Add(new SqlParameter("@idingreso", SqlDbType.Int) { Value = id });
             try { cmd.ExecuteNonQuery(); return "OK"; }
-            catch (Exception ex) { return ex.Message; }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                return "No se puede eliminar: el ingreso tiene ventas registradas que ya consumieron su stock.";
+            }
+            catch (Exception)
+            {
+                return "No se pudo eliminar el ingreso. Intente nuevamente.";
+            }
         }
 
         public DataTable Mostrar()
@@ -73,23 +116,5 @@ namespace SisVentasWeb.CapaDatos
         public int      StockActual       { get; set; }
         public DateTime FechaProduccion   { get; set; }
         public DateTime FechaVencimiento  { get; set; }
-
-        public int Insertar(DDetalleIngreso d)
-        {
-            using var con = Conexion.GetConnection(); con.Open();
-            using var cmd = new SqlCommand("spinsertar_detalle_ingreso", con) { CommandType = CommandType.StoredProcedure };
-            var outId = new SqlParameter("@iddetalle_ingreso", SqlDbType.Int) { Direction = ParameterDirection.Output };
-            cmd.Parameters.Add(outId);
-            cmd.Parameters.Add(new SqlParameter("@idingreso",         SqlDbType.Int)   { Value = d.Idingreso });
-            cmd.Parameters.Add(new SqlParameter("@idarticulo",        SqlDbType.Int)   { Value = d.Idarticulo });
-            cmd.Parameters.Add(new SqlParameter("@precio_compra",     SqlDbType.Money) { Value = d.PrecioCompra });
-            cmd.Parameters.Add(new SqlParameter("@precio_venta",      SqlDbType.Money) { Value = d.PrecioVenta });
-            cmd.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Int)   { Value = d.StockInicial });
-            cmd.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Int)   { Value = d.StockActual });
-            cmd.Parameters.Add(new SqlParameter("@fecha_produccion",  SqlDbType.Date)  { Value = d.FechaProduccion });
-            cmd.Parameters.Add(new SqlParameter("@fecha_vencimiento", SqlDbType.Date)  { Value = d.FechaVencimiento });
-            cmd.ExecuteNonQuery();
-            return Convert.ToInt32(outId.Value);
-        }
     }
 }

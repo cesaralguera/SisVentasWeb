@@ -7,7 +7,7 @@ using SisVentasWeb.CapaNegocio;
 
 namespace SisVentasWeb.Pages.Numeracion
 {
-    [Authorize]
+    [Authorize(Roles = "Administrador")]
     public class IndexModel : PageModel
     {
         public DataTable Numeraciones { get; set; } = new();

@@ -44,7 +44,14 @@ namespace SisVentasWeb.CapaDatos
             cmd.Parameters.Add(new SqlParameter("@numero_punto_emision",   SqlDbType.NChar,    3)  { Value = (object?)n.NumeroPuntoEmision.NullIfEmpty()     ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@tipo_documento",         SqlDbType.NChar,    2)  { Value = (object?)n.TipoDocumento.NullIfEmpty()          ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@estado",                 SqlDbType.Bit)          { Value = n.Estado });
-            return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";
+            try
+            {
+                return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";
+            }
+            catch (SqlException ex)
+            {
+                return ex.Message;
+            }
         }
     }
 

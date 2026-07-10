@@ -187,12 +187,15 @@ CREATE PROCEDURE spanular_venta
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
     IF NOT EXISTS (SELECT 1 FROM venta WHERE idventa = @idventa AND estado = 'ACTIVA')
     BEGIN
         RAISERROR('La venta no existe o ya está anulada.', 16, 1);
         RETURN;
     END;
+
+    BEGIN TRANSACTION;
 
     -- Restaurar stock en cada lote consumido
     UPDATE di
@@ -202,6 +205,8 @@ BEGIN
     WHERE  dv.idventa = @idventa;
 
     UPDATE venta SET estado = 'ANULADA' WHERE idventa = @idventa;
+
+    COMMIT TRANSACTION;
 END
 GO
 
