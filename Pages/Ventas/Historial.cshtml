@@ -149,6 +149,18 @@
               <button class="btn-secondary btn-sm"
                 data-id="@row["idventa"]"
                 data-factura="@row["numero_factura"]"
+                data-cliente="@row["nombre_cliente"]"
+                data-cajero="@row["nombre_cajero"]"
+                data-fecha="@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy HH:mm")"
+                data-subtotal="@subtotal.ToString("N2")"
+                data-descuento="@descuento.ToString("N2")"
+                data-isvpct="@isvPct"
+                data-isv="@isvMonto.ToString("N2")"
+                data-total="@total.ToString("N2")"
+                data-tipopago="@tipoPago"
+                data-montopagado="@montoPag.ToString("N2")"
+                data-cambio="@cambio.ToString("N2")"
+                data-estado="@row["estado"]"
                 onclick="reimprimir(this)" title="Reimprimir">
                 <i class="bi bi-printer"></i>
               </button>
@@ -180,7 +192,7 @@
 
 <!-- Modal detalle venta -->
 <div class="modal-overlay" id="modalDetalle">
-  <div class="modal-box" style="max-width:600px">
+  <div class="modal-box" style="max-width:800px;width:92vw">
     <div class="modal-header">
       <span class="modal-title" id="mTitulo">Detalle de venta</span>
       <button class="modal-close" onclick="cerrarModal()">&#x2715;</button>
@@ -196,7 +208,13 @@
       <!-- Tabla de items -->
       <div class="table-wrap" style="max-height:220px">
         <table class="siif-table" id="tablaDetalle">
-          <thead><tr><th>Artículo</th><th>Presentación</th><th>Cant.</th><th style="text-align:right">P.U.</th><th style="text-align:right">Subtotal</th></tr></thead>
+          <thead><tr>
+            <th style="width:34%">Artículo</th>
+            <th style="width:20%">Presentación</th>
+            <th style="width:10%;text-align:center">Cant.</th>
+            <th style="width:18%;text-align:right;white-space:nowrap">P.U.</th>
+            <th style="width:18%;text-align:right;white-space:nowrap">Subtotal</th>
+          </tr></thead>
           <tbody id="tbodyDetalle">
             <tr><td colspan="5" style="text-align:center;color:var(--texto-sec)">Cargando...</td></tr>
           </tbody>
@@ -232,22 +250,33 @@
   </div>
 </div>
 
+@{
+  var emp = Model.EmpresaInfo.Rows.Count   > 0 ? Model.EmpresaInfo.Rows[0]   : null;
+  var sar = Model.NumeracionSar.Rows.Count > 0 ? Model.NumeracionSar.Rows[0] : null;
+
+  var caiVal   = (sar != null && sar["cai"]                  != DBNull.Value) ? sar["cai"].ToString()                  :
+                 (emp != null && emp["cai"]                  != DBNull.Value) ? emp["cai"].ToString()                  : null;
+  var rangoIni = (sar != null && sar["rango_inicio"]         != DBNull.Value) ? sar["rango_inicio"].ToString()         :
+                 (emp != null && emp["rango_desde"]          != DBNull.Value) ? emp["rango_desde"].ToString()          : null;
+  var rangoFin = (sar != null && sar["rango_fin"]            != DBNull.Value) ? sar["rango_fin"].ToString()            :
+                 (emp != null && emp["rango_hasta"]          != DBNull.Value) ? emp["rango_hasta"].ToString()          : null;
+  var fechaLim = (sar != null && sar["fecha_limite_emision"] != DBNull.Value) ? Convert.ToDateTime(sar["fecha_limite_emision"]).ToString("dd/MM/yyyy") :
+                 (emp != null && emp["fecha_limite_emision"] != DBNull.Value) ? Convert.ToDateTime(emp["fecha_limite_emision"]).ToString("dd/MM/yyyy") : null;
+}
 <!-- Contenedor de impresión (reimpresión desde historial) -->
 <div id="facturaImpresion" style="display:none">
-  @if (Model.EmpresaInfo.Rows.Count > 0)
+  @if (emp != null)
   {
-    var emp = Model.EmpresaInfo.Rows[0];
-    <div class="fac-empresa">@emp["nombre_comercial"]</div>
+    <div class="fac-empresa">@(emp["nombre_comercial"] != DBNull.Value ? emp["nombre_comercial"] : emp["razon_social"])</div>
+    <div class="fac-razon">@emp["razon_social"]</div>
     <div class="fac-sub">RTN: @emp["rtn"]</div>
     <div class="fac-sub">@emp["direccion"]</div>
-    <div class="fac-sub">Tel: @emp["telefono"]</div>
-    if (emp["cai"] != DBNull.Value)
-    {
-      <div class="fac-sub" style="font-size:9px">CAI: @emp["cai"]</div>
-      <div class="fac-sub" style="font-size:9px">Rango: @emp["rango_desde"] — @emp["rango_hasta"]</div>
-    }
+    @if (emp["telefono"] != DBNull.Value && emp["telefono"].ToString() != "")
+    { <div class="fac-sub">Tel: @emp["telefono"]</div> }
+    <div class="fac-sub">Régimen: @emp["regimen_fiscal"]</div>
   }
   <div class="fac-linea"></div>
+  <div class="fac-tipo">FACTURA</div>
   <div id="fImpNumero" class="fac-numero"></div>
   <div id="fImpFecha" class="fac-sub"></div>
   <div id="fImpCliente" class="fac-sub"></div>
@@ -258,9 +287,27 @@
   </table>
   <div class="fac-linea"></div>
   <div id="fImpTotales"></div>
+
+  @if (caiVal != null)
+  {
+    <div class="fac-linea"></div>
+    <div class="fac-sar-lbl">CAI:</div>
+    <div class="fac-sar-val">@caiVal</div>
+    <div class="fac-sar-lbl">Rango autorizado:</div>
+    <div class="fac-sar-val">@rangoIni — @rangoFin</div>
+    if (fechaLim != null)
+    {
+      <div class="fac-sar-lbl">Fecha límite emisión: <strong>@fechaLim</strong></div>
+    }
+  }
+
   <div class="fac-linea"></div>
   <div class="fac-pie">¡Gracias por su compra!</div>
-  <div class="fac-sub" style="font-size:9px;text-align:center">La adquisición de este bien o servicio genera<br/>la obligación de emitir y exigir factura.</div>
+  <div class="fac-obligacion">
+    La adquisición de este bien o servicio genera<br/>
+    la obligación de emitir y exigir factura.<br/>
+    <strong>Original: cliente &nbsp;|&nbsp; Copia: emisor</strong>
+  </div>
 </div>
 
 @section Scripts {
@@ -309,8 +356,8 @@ function verDetalle(btn) {
           '<td>' + i.nombre_articulo + '</td>' +
           '<td style="font-size:11px;color:var(--texto-sec)">' + i.presentacion + '</td>' +
           '<td style="text-align:center">' + i.cantidad + '</td>' +
-          '<td style="text-align:right">L. ' + parseFloat(i.precio_unitario).toFixed(2) + '</td>' +
-          '<td style="text-align:right;font-weight:600">L. ' + parseFloat(i.subtotal_linea).toFixed(2) + '</td>' +
+          '<td style="text-align:right;white-space:nowrap">L. ' + parseFloat(i.precio_unitario).toFixed(2) + '</td>' +
+          '<td style="text-align:right;font-weight:600;white-space:nowrap">L. ' + parseFloat(i.subtotal_linea).toFixed(2) + '</td>' +
         '</tr>';
       });
       document.getElementById('tbodyDetalle').innerHTML = html;
@@ -344,9 +391,7 @@ function imprimirDesdeModal() {
     totHtml += '<div class="fac-total-row"><span>Cambio</span><span>L. ' + d.cambio + '</span></div>';
   document.getElementById('fImpTotales').innerHTML = totHtml;
 
-  document.getElementById('facturaImpresion').style.display = 'block';
   window.print();
-  document.getElementById('facturaImpresion').style.display = 'none';
 }
 
 function reimprimir(btn) {
@@ -370,19 +415,35 @@ function buscarTabla(texto) {
 }
 
 <style>
+#facturaImpresion { display:none; }
 .fac-total-row    { display:flex;justify-content:space-between;font-size:12px;margin:2px 0; }
 .fac-gran-total   { font-weight:700;font-size:14px;border-top:1px solid #ccc;padding-top:3px; }
 @@media print {
-  body > * { display:none !important; }
-  #facturaImpresion { display:block !important;font-family:'Courier New',monospace;
-                      font-size:12px;width:280px;margin:0 auto;color:#000; }
-  .fac-empresa  { font-size:15px;font-weight:700;text-align:center;margin-bottom:2px; }
-  .fac-numero   { font-size:13px;font-weight:700;text-align:center;margin:4px 0; }
-  .fac-sub      { text-align:center;font-size:11px; }
-  .fac-linea    { border-top:1px dashed #000;margin:6px 0; }
-  .fac-tabla    { width:100%;border-collapse:collapse;font-size:11px; }
-  .fac-tabla th { border-bottom:1px solid #000;padding:2px; }
-  .fac-tabla td { padding:2px; }
-  .fac-pie      { text-align:center;font-weight:700;margin:8px 0 4px; }
+  /* Papel listín térmico 80mm — alto automático según contenido */
+  @@page { size:80mm auto; margin:0; }
+
+  body * { visibility:hidden; }
+  #facturaImpresion, #facturaImpresion * { visibility:visible; }
+  #facturaImpresion {
+    display:block !important;
+    position:absolute; top:0; left:0;
+    font-family:'Courier New',monospace;
+    font-size:11px; width:72mm; margin:0; padding:2mm 4mm;
+    color:#000; background:#fff;
+  }
+  .fac-empresa  { font-size:14px;font-weight:700;text-align:center;margin-bottom:1px; }
+  .fac-razon    { font-size:10px;text-align:center;margin-bottom:1px; }
+  .fac-tipo     { font-size:13px;font-weight:700;text-align:center;letter-spacing:2px;margin:3px 0 1px; }
+  .fac-numero   { font-size:12px;font-weight:700;text-align:center;margin:3px 0 1px; }
+  .fac-sub      { text-align:center;font-size:10px;margin:1px 0; }
+  .fac-linea    { border-top:1px dashed #000;margin:5px 0; }
+  .fac-tabla    { width:100%;border-collapse:collapse;font-size:10px; }
+  .fac-tabla th { border-bottom:1px solid #000;padding:2px 1px;font-size:10px; }
+  .fac-tabla td { padding:2px 1px;vertical-align:top; }
+  .fac-total-row{ font-size:11px;margin:1px 0; }
+  .fac-sar-lbl  { font-size:9px;font-weight:700;margin-top:3px; }
+  .fac-sar-val  { font-size:9px;word-break:break-all;margin-bottom:1px; }
+  .fac-pie      { text-align:center;font-weight:700;margin:6px 0 3px;font-size:11px; }
+  .fac-obligacion{ text-align:center;font-size:9px;margin-top:4px;line-height:1.4; }
 }
 </style>

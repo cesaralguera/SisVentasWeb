@@ -5,29 +5,11 @@
 -- ============================================================
 
 -- 1. Ventas por período con filtro de fechas
-IF OBJECT_ID('spconsulta_ventas_periodo','P') IS NOT NULL DROP PROC spconsulta_ventas_periodo;
-GO
-CREATE PROC spconsulta_ventas_periodo
-    @desde DATE = NULL,
-    @hasta DATE = NULL
-AS
-    SELECT
-        v.idventa,
-        v.numero_factura,
-        ISNULL(c.nombre + ' ' + c.apellidos, 'CONSUMIDOR FINAL') AS nombre_cliente,
-        ISNULL(t.nombre + ' ' + t.apellidos, '')                  AS nombre_cajero,
-        v.fecha,
-        v.subtotal,
-        v.isv_monto                                               AS monto_isv,
-        v.total,
-        v.isv_porcentaje
-    FROM venta v
-    LEFT  JOIN cliente    c ON c.idcliente   = v.idcliente
-    LEFT  JOIN trabajador t ON t.idtrabajador = v.idtrabajador
-    WHERE (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
-      AND (@hasta IS NULL OR CAST(v.fecha AS DATE) <= @hasta)
-    ORDER BY v.fecha DESC
-GO
+-- SUPERADO por SQL_Consultas_Mejoras.sql (agrega filtro @idtrabajador para rol
+-- Cajero y WHERE estado='ACTIVA' para no inflar totales con ventas anuladas).
+-- No redefinir aquí: si este script corre después de Consultas_Mejoras.sql,
+-- sobrescribe la versión correcta con esta firma vieja (2 parámetros) y rompe
+-- la llamada de Pages\Consultas\Index.cshtml.cs, que pasa @idtrabajador.
 
 -- 2. Ingresos por período con filtro de fechas
 --    (Total calculado desde detalle_ingreso: precio_compra * stock_inicial)
@@ -61,30 +43,8 @@ AS
 GO
 
 -- 3. Top artículos más vendidos
-IF OBJECT_ID('spconsulta_top_articulos','P') IS NOT NULL DROP PROC spconsulta_top_articulos;
-GO
-CREATE PROC spconsulta_top_articulos
-    @desde DATE = NULL,
-    @hasta DATE = NULL,
-    @top   INT  = 20
-AS
-    SELECT TOP (@top)
-        a.codigo,
-        a.nombre                              AS articulo,
-        ISNULL(cat.nombre, 'Sin categoría')   AS categoria,
-        a.precio_venta,
-        SUM(dv.cantidad)                      AS total_unidades,
-        SUM(dv.subtotal_linea)                AS total_monto,
-        COUNT(DISTINCT dv.idventa)            AS num_ventas
-    FROM detalle_venta dv
-    JOIN venta     v   ON v.idventa    = dv.idventa
-    JOIN articulo  a   ON a.idarticulo = dv.idarticulo
-    LEFT JOIN categoria cat ON cat.idcategoria = a.idcategoria
-    WHERE (@desde IS NULL OR CAST(v.fecha AS DATE) >= @desde)
-      AND (@hasta IS NULL OR CAST(v.fecha AS DATE) <= @hasta)
-    GROUP BY a.codigo, a.nombre, cat.nombre, a.precio_venta
-    ORDER BY total_unidades DESC
-GO
+-- SUPERADO por SQL_Consultas_Mejoras.sql (agrega filtro @idtrabajador para rol
+-- Cajero y WHERE estado='ACTIVA'). No redefinir aquí (ver nota en el bloque 1).
 
 -- 4. Ventas agrupadas por cliente
 IF OBJECT_ID('spconsulta_ventas_cliente','P') IS NOT NULL DROP PROC spconsulta_ventas_cliente;

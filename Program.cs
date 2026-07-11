@@ -1,8 +1,15 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using SisVentasWeb.CapaDatos;
 using QuestPDF.Infrastructure;
+using System.Globalization;
 
 QuestPDF.Settings.License = LicenseType.Community;
+
+// Formato numerico fijo (punto decimal, coma de miles) independiente
+// de la configuracion regional del servidor donde corra la app.
+var culturaApp = new CultureInfo("en-US");
+CultureInfo.DefaultThreadCurrentCulture = culturaApp;
+CultureInfo.DefaultThreadCurrentUICulture = culturaApp;
 
 var builder = WebApplication.CreateBuilder(args);
 

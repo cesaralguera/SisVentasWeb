@@ -12,6 +12,7 @@ namespace SisVentasWeb.Pages.Ventas
     {
         public DataTable Ventas        { get; set; } = new();
         public DataTable EmpresaInfo   { get; set; } = new();
+        public DataTable NumeracionSar { get; set; } = new();
 
         // Métricas
         public decimal TotalHoy      { get; set; }
@@ -30,10 +31,23 @@ namespace SisVentasWeb.Pages.Ventas
             FiltroHasta  = hasta;
             FiltroEstado = estado;
 
-            Ventas      = NVenta.Mostrar(desde, hasta, estado);
-            EmpresaInfo = new DEmpresa().Obtener();
+            Ventas        = NVenta.Mostrar(desde, hasta, estado);
+            EmpresaInfo   = new DEmpresa().Obtener();
+            NumeracionSar = GetNumeracionFactura();
 
             CalcularMetricas();
+        }
+
+        private static DataTable GetNumeracionFactura()
+        {
+            var dt = new DataTable();
+            using var con = Conexion.GetConnection();
+            var sql = @"SELECT cai, rango_inicio, rango_fin, fecha_limite_emision,
+                               numero_establecimiento, numero_punto_emision, tipo_documento
+                        FROM numeracion WHERE tipo = 'FACTURA'";
+            new Microsoft.Data.SqlClient.SqlDataAdapter(
+                new Microsoft.Data.SqlClient.SqlCommand(sql, con)).Fill(dt);
+            return dt;
         }
 
         private void CalcularMetricas()

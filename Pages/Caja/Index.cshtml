@@ -108,8 +108,8 @@
               <label style="font-size:12px;color:var(--texto-sec);display:block;margin-bottom:4px;">Monto inicial (fondo de caja)</label>
               <div style="display:flex;gap:8px;align-items:center;">
                 <span style="font-weight:600;color:var(--morado)">L</span>
-                <input type="number" name="MontoInicial" step="0.01" min="0" value="0.00"
-                       class="form-input" style="width:160px;" required/>
+                <input type="text" inputmode="decimal" name="MontoInicial" value="0.00"
+                       class="form-input" style="width:160px;" required oninput="soloDecimal(this)"/>
               </div>
             </div>
             <button type="submit" class="btn-primary">
@@ -229,7 +229,7 @@ else
               <label class="form-label">Monto</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 <span style="font-weight:600;color:var(--morado)">L</span>
-                <input type="number" name="Monto" class="form-input" step="0.01" min="0.01" placeholder="0.00" required style="flex:1"/>
+                <input type="text" inputmode="decimal" name="Monto" class="form-input" placeholder="0.00" required style="flex:1" oninput="soloDecimal(this)"/>
               </div>
             </div>
             <button type="submit" class="btn-primary" style="width:100%;">
@@ -252,9 +252,9 @@ else
               <label class="form-label">Efectivo contado en caja</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 <span style="font-weight:600;color:var(--morado)">L</span>
-                <input type="number" name="MontoContado" id="montoContado" class="form-input"
-                       step="0.01" min="0" placeholder="0.00" required style="flex:1"
-                       oninput="calcularDiferencia(this.value)"/>
+                <input type="text" inputmode="decimal" name="MontoContado" id="montoContado" class="form-input"
+                       placeholder="0.00" required style="flex:1"
+                       oninput="soloDecimal(this); calcularDiferencia(this.value)"/>
               </div>
             </div>
             <div id="preview-dif" style="font-size:13px;display:none;padding:8px;border-radius:6px;background:var(--fondo);">

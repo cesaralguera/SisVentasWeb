@@ -1,5 +1,15 @@
 // caja.js — funciones del modulo Caja
 
+// Fuerza punto decimal en campos de monto (type=text), sin importar
+// el idioma del navegador (los <input type=number> usan coma segun
+// el idioma del navegador y no dejan escribir punto en ese caso).
+function soloDecimal(el) {
+  var v = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+  var partes = v.split('.');
+  if (partes.length > 2) v = partes[0] + '.' + partes.slice(1).join('');
+  el.value = v;
+}
+
 function calcularDiferencia(contado) {
   var el2 = document.getElementById('caja-data');
   var saldo = el2 ? parseFloat(el2.getAttribute('data-saldo') || '0') : 0;
