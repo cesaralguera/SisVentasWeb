@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Security.Claims;
+using SisVentasWeb.CapaDatos;
 using SisVentasWeb.CapaNegocio;
 
 namespace SisVentasWeb.Pages.Login
@@ -69,18 +70,32 @@ namespace SisVentasWeb.Pages.Login
                 }
 
                 // resultado == "OK"
+                var rol = fila["Rol"].ToString()!;
+                var cfg = ConfiguracionSistemaProvider.Obtener();
+
+                if (cfg.ModoMantenimiento && rol != "Administrador")
+                {
+                    Error = "El sistema está en mantenimiento. Intente más tarde o contacte al administrador.";
+                    return Page();
+                }
+
                 var claims = new List<Claim>
                 {
                     new Claim(ClaimTypes.Name,  fila["UsuarioID"].ToString()!),
                     new Claim("Nombre",         fila["Nombre"].ToString()!),
                     new Claim("Apellidos",      fila["Apellidos"].ToString()!),
-                    new Claim("Acceso",         fila["Rol"].ToString()!),
-                    new Claim(ClaimTypes.Role,  fila["Rol"].ToString()!),
+                    new Claim("Acceso",         rol),
+                    new Claim(ClaimTypes.Role,  rol),
                 };
 
                 var identity  = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                 var principal = new ClaimsPrincipal(identity);
-                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+                var props = new AuthenticationProperties
+                {
+                    IsPersistent = true,
+                    ExpiresUtc   = DateTimeOffset.UtcNow.AddMinutes(cfg.MinutosExpiracionSesion)
+                };
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
                 HttpContext.Session.Remove("intentos");
 
                 return RedirectToPage("/Dashboard/Index");

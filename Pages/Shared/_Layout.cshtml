@@ -68,6 +68,9 @@
         <a class="nav-item @(ViewData["Active"]?.ToString()=="Trabajadores"?"active":"")" href="/Trabajadores">
           <i class="bi bi-person-badge"></i> Trabajadores
         </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Mantenimiento"?"active":"")" href="/Mantenimiento">
+          <i class="bi bi-tools"></i> Mantenimiento
+        </a>
         <div class="nav-section">Reportes</div>
         <a class="nav-item @(ViewData["Active"]?.ToString()=="Consultas"?"active":"")" href="/Consultas">
           <i class="bi bi-bar-chart-line"></i> Consultas y Reportes

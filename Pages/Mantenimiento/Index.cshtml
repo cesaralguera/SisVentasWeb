@@ -1,0 +1,146 @@
+@page "/Mantenimiento"
+@model SisVentasWeb.Pages.Mantenimiento.IndexModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Mantenimiento del Sistema";
+    ViewData["Active"] = "Mantenimiento";
+
+    var cfg = Model.Configuracion;
+    var itemsPorPagina        = cfg["items_por_pagina"].ToString();
+    var minutosExpiracion     = cfg["minutos_expiracion_sesion"].ToString();
+    var modoMantenimiento     = Convert.ToBoolean(cfg["modo_mantenimiento"]);
+    var rutaRespaldos         = cfg["ruta_respaldos"].ToString();
+    var maxRespaldosConservar = cfg["max_respaldos_conservar"].ToString();
+}
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    <i class="bi @(TempData["EsError"] as bool? == true ? "bi-x-circle" : "bi-check-circle")"></i>
+    @TempData["Mensaje"]
+  </div>
+}
+
+<!-- ===================== AJUSTES GENERALES ===================== -->
+<div class="card" style="margin-bottom:20px">
+  <div class="card-title" style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+    <i class="bi bi-sliders" style="color:var(--morado)"></i> Ajustes generales
+  </div>
+  <form method="post" asp-page-handler="GuardarAjustes">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Ítems por página en listados</label>
+        <input class="form-control" type="number" name="ItemsPorPagina" min="5" max="200" value="@itemsPorPagina"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tiempo de expiración de sesión (minutos)</label>
+        <input class="form-control" type="number" name="MinutosExpiracionSesion" min="5" max="43200" value="@minutosExpiracion"/>
+        <small style="color:var(--texto-sec);font-size:11px">Aplica desde el próximo inicio de sesión de cada usuario.</small>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin:12px 0 20px">
+      <label class="toggle-switch">
+        <input type="checkbox" name="ModoMantenimiento" id="fModoMant" value="true" @(modoMantenimiento ? "checked" : "")/>
+        <span class="toggle-slider"></span>
+      </label>
+      <span style="font-size:14px;font-weight:600">Modo mantenimiento</span>
+      <input type="hidden" name="ModoMantenimiento" value="false"/>
+    </div>
+    <div style="background:#FEF3C7;border:1px solid #FCD34D;border-radius:8px;padding:10px 14px;margin:-10px 0 20px;font-size:12px;color:#92400E">
+      <i class="bi bi-exclamation-triangle"></i>
+      Al activarlo, ningún usuario con rol Cajero podrá iniciar sesión hasta desactivarlo (las sesiones ya abiertas no se cierran automáticamente).
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Carpeta de respaldos (ruta absoluta en el servidor)</label>
+        <input class="form-control" name="RutaRespaldos" value="@rutaRespaldos" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Respaldos a conservar</label>
+        <input class="form-control" type="number" name="MaxRespaldosConservar" min="1" max="100" value="@maxRespaldosConservar"/>
+        <small style="color:var(--texto-sec);font-size:11px">Los más antiguos se eliminan automáticamente al superar este número.</small>
+      </div>
+    </div>
+
+    <button type="submit" class="btn-primary" style="padding:12px 32px;font-size:15px;">
+      <i class="bi bi-floppy"></i> Guardar ajustes
+    </button>
+  </form>
+</div>
+
+<!-- ===================== RESPALDO DE BASE DE DATOS ===================== -->
+<div class="card">
+  <div class="card-header-bar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <i class="bi bi-database-check" style="font-size:20px;color:var(--morado)"></i>
+      <div>
+        <div style="font-weight:700;font-size:15px">Respaldo de base de datos</div>
+        <div style="font-size:12px;color:var(--texto-sec)">Genera un respaldo completo (.bak) de la base de datos dbventas.</div>
+      </div>
+    </div>
+    <form method="post" asp-page-handler="GenerarRespaldo" id="formRespaldo">
+      <button type="submit" class="btn-primary" id="btnRespaldo">
+        <i class="bi bi-cloud-arrow-down"></i> Generar respaldo ahora
+      </button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table class="siif-table">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Archivo</th>
+          <th>Tamaño</th>
+          <th>Usuario</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (Model.Historial.Rows.Count == 0)
+        {
+          <tr><td colspan="6" style="text-align:center;color:var(--texto-sec);padding:20px">Aún no se han generado respaldos.</td></tr>
+        }
+        @foreach (System.Data.DataRow r in Model.Historial.Rows)
+        {
+          var exitoso = r["exitoso"] != DBNull.Value && Convert.ToBoolean(r["exitoso"]);
+          var tamano  = r["tamano_bytes"] != DBNull.Value
+                          ? $"{Convert.ToDouble(r["tamano_bytes"]) / (1024 * 1024):N1} MB"
+                          : "-";
+          <tr>
+            <td>@Convert.ToDateTime(r["fecha_generado"]).ToString("dd/MM/yyyy HH:mm")</td>
+            <td style="font-family:monospace">@r["nombre_archivo"]</td>
+            <td>@tamano</td>
+            <td>@(r["usuario_generador"] != DBNull.Value ? r["usuario_generador"] : "-")</td>
+            <td>
+              <span class="badge @(exitoso ? "badge-success" : "badge-danger")">
+                @(exitoso ? "Exitoso" : "Fallido")
+              </span>
+            </td>
+            <td>
+              @if (exitoso)
+              {
+                <a class="btn-secondary btn-sm" href="?handler=Descargar&id=@r["id_respaldo"]">
+                  <i class="bi bi-download"></i> Descargar
+                </a>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+document.getElementById('formRespaldo').addEventListener('submit', function () {
+  var btn = document.getElementById('btnRespaldo');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Generando respaldo… esto puede tardar unos segundos';
+});
+</script>
+}
