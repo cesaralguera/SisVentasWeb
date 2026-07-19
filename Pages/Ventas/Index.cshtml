@@ -526,8 +526,10 @@ function cobrar() {
   if (!confirm('¿Confirmar venta por L. ' + total.toFixed(2) + '?')) return;
 
   document.getElementById('carritoJson').value    = JSON.stringify(items);
-  document.getElementById('hDescuento').value     = descPct;
-  document.getElementById('hMontoPagado').value   = document.getElementById('fMontoPagado').value;
+  document.getElementById('hDescuento').value     = descMonto.toFixed(2);
+  document.getElementById('hMontoPagado').value   = (_tipoPago === 'EFECTIVO')
+    ? document.getElementById('fMontoPagado').value
+    : total.toFixed(2);
   document.getElementById('hObservaciones').value = document.getElementById('fObservaciones').value;
   document.getElementById('formVenta').submit();
 }

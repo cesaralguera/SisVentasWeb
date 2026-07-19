@@ -119,6 +119,11 @@ BEGIN
         RETURN;
     END
 
+    -- NOCOUNT OFF solo para esta sentencia: asi ExecuteNonQuery() en el
+    -- cliente recibe el conteo real de filas (1) en vez de -1. Si se
+    -- quitara NOCOUNT ON desde el inicio del SP, el SELECT de validacion
+    -- de arriba tambien generaria conteo y el total ya no seria 1.
+    SET NOCOUNT OFF;
     UPDATE numeracion SET
         descripcion            = @descripcion,
         siguiente_numero       = @siguiente_numero,
@@ -139,7 +144,12 @@ GO
 -- =============================================
 -- Actualizar spinsertar_articulo
 -- El codigo ahora lo genera el sistema
+-- QUOTED_IDENTIFIER ON es obligatorio: la tabla articulo tiene
+-- el indice unico filtrado UQ_articulo_codbarra (WHERE codbarra
+-- IS NOT NULL), que SQL Server exige para poder escribir en ella.
 -- =============================================
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE spinsertar_articulo
     @idarticulo     INT          OUTPUT,
     @codigo         VARCHAR(20)  OUTPUT,   -- devuelve el codigo generado
@@ -174,7 +184,10 @@ GO
 -- =============================================
 -- Actualizar speditar_articulo
 -- El codigo NO cambia al editar
+-- QUOTED_IDENTIFIER ON obligatorio, mismo motivo que arriba.
 -- =============================================
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE speditar_articulo
     @idarticulo     INT,
     @nombre         VARCHAR(70),

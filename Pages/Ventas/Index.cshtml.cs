@@ -142,12 +142,15 @@ namespace SisVentasWeb.Pages.Ventas
 
             decimal subtotal = items.Sum(i => i.Cantidad * i.Precio);
 
+            decimal descuentoValido = Descuento < 0 ? 0 : Descuento;
+            if (descuentoValido > subtotal) descuentoValido = subtotal; // evita neto negativo por manipulacion del cliente
+
             var venta = new DVenta
             {
                 Idcliente     = Idcliente,
                 Idtrabajador  = idtrabajador,
                 Subtotal      = subtotal,
-                Descuento     = Descuento < 0 ? 0 : Descuento,
+                Descuento     = descuentoValido,
                 TipoPago      = TipoPago,
                 MontoPagado   = MontoPagado,
                 Observaciones = Observaciones ?? ""

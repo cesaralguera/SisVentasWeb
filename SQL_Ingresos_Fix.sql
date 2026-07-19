@@ -24,8 +24,12 @@ GO
 -- 2. spinsertar_detalle_ingreso
 --    Recreado con OUTPUT correcto y actualizacion
 --    de precios de referencia en articulo.
+--    QUOTED_IDENTIFIER ON es obligatorio: actualiza articulo,
+--    que tiene el indice unico filtrado UQ_articulo_codbarra.
 -- =============================================
 IF OBJECT_ID('spinsertar_detalle_ingreso','P') IS NOT NULL DROP PROC spinsertar_detalle_ingreso;
+GO
+SET QUOTED_IDENTIFIER ON;
 GO
 CREATE PROC spinsertar_detalle_ingreso
     @iddetalle_ingreso INT     OUTPUT,
