@@ -57,6 +57,16 @@ BEGIN
 
     SET @iddetalle_ingreso = SCOPE_IDENTITY();
 
+    -- ─────────────────────────────────────────────
+    -- Cada lote de ingreso guarda su propio precio_compra/
+    -- precio_venta histórico (para que el costo de una venta
+    -- FIFO ya realizada nunca cambie retroactivamente), pero
+    -- además se actualiza el precio "de catálogo" en articulo:
+    -- es el valor que se muestra por defecto al vender o al
+    -- registrar el próximo ingreso, reflejando siempre el
+    -- costo/precio más reciente que se pagó/cobró por el
+    -- artículo, sin tener que ir a revisar el último ingreso.
+    -- ─────────────────────────────────────────────
     -- Actualizar precios de referencia en el catalogo de articulos
     UPDATE articulo SET
         precio_compra = @precio_compra,

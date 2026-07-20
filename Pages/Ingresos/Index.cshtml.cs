@@ -53,6 +53,20 @@ namespace SisVentasWeb.Pages.Ingresos
             return dt;
         }
 
+        // ═════════════════════════════════════════════
+        // Registra un ingreso (compra a proveedor) completo de una
+        // sola vez: el usuario arma en el navegador, con JavaScript
+        // y sin recargar la página, la lista completa de artículos
+        // que trae la compra (mismo patrón que el carrito de
+        // Ventas), y todo se envía en un único POST como JSON
+        // (CarritoJson). Esto reemplazó un diseño anterior donde se
+        // creaba la cabecera del ingreso y se agregaba cada artículo
+        // por separado con recarga de página en cada paso — más
+        // lento para el usuario y con riesgo de dejar un ingreso a
+        // medias si el flujo se interrumpía. Aquí, en cambio,
+        // NIngreso.InsertarCompleto guarda cabecera + todas las
+        // líneas dentro de una sola transacción de BD.
+        // ═════════════════════════════════════════════
         public IActionResult OnPostGuardarCompleto(
             string   CarritoJson,
             int      Idproveedor,

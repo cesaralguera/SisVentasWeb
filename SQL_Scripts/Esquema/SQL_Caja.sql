@@ -139,6 +139,20 @@ BEGIN
         RETURN;
     END
 
+    -- ═════════════════════════════════════════════
+    -- Cierre de caja = arqueo: se compara el dinero que
+    -- FÍSICAMENTE debería haber en la caja (calculado a partir
+    -- de lo que el sistema registró durante el turno) contra
+    -- lo que el cajero contó a mano (@monto_contado), y la
+    -- diferencia entre ambos es lo que delata faltantes o
+    -- sobrantes. Por eso el desglose por forma de pago importa:
+    -- una venta con tarjeta o transferencia SÍ es una venta real,
+    -- pero ese dinero nunca pasó físicamente por la caja, así que
+    -- no debe sumarse al saldo esperado en efectivo (ver más abajo).
+    -- Todos estos totales quedan grabados en la fila de "caja" como
+    -- una fotografía fija del cierre, para poder auditar cada turno
+    -- después sin tener que recalcular a partir de las ventas.
+    -- ═════════════════════════════════════════════
     DECLARE @total_ventas        DECIMAL(10,2) = 0;
     DECLARE @total_efectivo      DECIMAL(10,2) = 0;
     DECLARE @total_tarjeta       DECIMAL(10,2) = 0;

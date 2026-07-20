@@ -49,6 +49,13 @@ namespace SisVentasWeb.CapaDatos
         /// CommandTimeout en 30 min (no infinito) para que un problema real de
         /// disco/permisos falle con SqlException en vez de colgar la request.
         /// </summary>
+        // Un BACKUP DATABASE puede tardar minutos; si el administrador
+        // hace doble clic (o abre dos pestañas) mientras uno ya está
+        // corriendo, el segundo NO debe arrancar en paralelo -- podría
+        // pisar el mismo archivo de destino o saturar el disco. Este
+        // semáforo (capacidad 1) hace que el segundo intento falle de
+        // inmediato con un mensaje claro en vez de competir por los
+        // mismos recursos.
         private static readonly SemaphoreSlim _respaldoLock = new(1, 1);
 
         public string GenerarRespaldo(string rutaCarpeta, string usuario, out string nombreArchivo)
@@ -113,6 +120,16 @@ namespace SisVentasWeb.CapaDatos
             cmd.ExecuteNonQuery();
         }
 
+        // ─────────────────────────────────────────────
+        // Política de retención: cada respaldo exitoso ocupa espacio
+        // en disco indefinidamente si nadie los borra a mano, así que
+        // después de generar uno nuevo se revisan todos los respaldos
+        // exitosos ordenados del más reciente al más viejo y se
+        // eliminan (archivo físico + registro en el historial) los
+        // que sobran más allá de MaxRespaldosConservar. Los respaldos
+        // fallidos no cuentan aquí -- se conservan en el historial
+        // como registro de auditoría, aunque no ocupen espacio en disco.
+        // ─────────────────────────────────────────────
         private void AplicarRetencion()
         {
             var historial = ListarHistorial();

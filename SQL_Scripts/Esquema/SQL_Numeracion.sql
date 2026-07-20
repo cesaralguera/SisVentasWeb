@@ -2,6 +2,20 @@
 -- TABLA DE NUMERACIONES
 -- Gestiona correlativos de articulos, facturas y
 -- cualquier documento que requiera numeracion SAR
+--
+-- Contexto (SAR = Servicio de Administracion de Rentas,
+-- la autoridad fiscal de Honduras): toda factura debe llevar
+-- un CAI (Codigo de Autorizacion de Impresion, el permiso que
+-- la SAR le da a la empresa para emitir facturas con cierto
+-- rango de numeros) y solo se puede facturar dentro del rango
+-- autorizado (rango_inicio/rango_fin) y antes de la
+-- fecha_limite_emision; despues de esa fecha el rango vence y
+-- hay que tramitar uno nuevo aunque no se hayan usado todos los
+-- numeros. El numero de factura completo se arma como
+-- establecimiento-punto_emision-tipo_documento-correlativo
+-- (ej. 001-001-01-00000001), donde el "tipo" de esta tabla
+-- (fila con tipo='FACTURA') es el que guarda ese correlativo y
+-- lo va incrementando venta tras venta.
 -- =============================================
 
 IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'numeracion')
@@ -112,6 +126,14 @@ BEGIN
         RETURN;
     END
 
+    -- Un administrador puede editar esta pantalla para corregir datos
+    -- (CAI, rango, fechas), pero NUNCA para retroceder el correlativo:
+    -- si ya se emitieron facturas con los numeros 1 al 50, bajar el
+    -- "siguiente numero" a 30 haria que la proxima venta reutilice un
+    -- numero de factura que la SAR ya considera emitido -- dos
+    -- facturas legales distintas con el mismo numero es una
+    -- irregularidad fiscal grave. Por eso se valida y se rechaza antes
+    -- de tocar la tabla.
     IF @siguiente_numero < @siguiente_numero_actual
     BEGIN
         RAISERROR('El siguiente número (%d) no puede ser menor al correlativo actual (%d).', 16, 1,

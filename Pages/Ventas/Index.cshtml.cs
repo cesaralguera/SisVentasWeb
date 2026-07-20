@@ -89,6 +89,12 @@ namespace SisVentasWeb.Pages.Ventas
                 return RedirectToPage();
             }
 
+            // ─────────────────────────────────────────────
+            // No se puede vender sin una caja abierta: toda venta
+            // debe quedar asociada a un turno de caja para que el
+            // arqueo (efectivo/tarjeta/transferencia) al cerrar
+            // cuadre con lo realmente vendido en ese turno.
+            // ─────────────────────────────────────────────
             // Validar caja abierta antes de registrar la venta
             int idCaja = 0;
             try
@@ -118,6 +124,18 @@ namespace SisVentasWeb.Pages.Ventas
                 return RedirectToPage();
             }
 
+            // ─────────────────────────────────────────────
+            // El carrito se arma y calcula en JavaScript en el
+            // navegador del cajero, así que el precio que llega en
+            // el POST no es confiable por sí solo (se podría editar
+            // con las herramientas de desarrollador del navegador
+            // antes de enviar el formulario). Por eso se vuelve a
+            // consultar el precio real de cada artículo en la BD y
+            // se compara contra lo enviado; si no coincide (más allá
+            // de un centavo de tolerancia por redondeo), se rechaza
+            // la venta completa en vez de confiar en el precio del
+            // cliente.
+            // ─────────────────────────────────────────────
             // Validar precios contra la base de datos para evitar manipulación desde el cliente
             var stockActual = NVenta.StockVenta();
             var preciosDb   = new Dictionary<int, decimal>();

@@ -20,8 +20,19 @@ namespace SisVentasWeb.CapaDatos
         public string   Observaciones  { get; set; } = "";
         public string   Estado         { get; set; } = "ACTIVA";
 
-        // Inserta cabecera + lista de detalles en una sola transacción.
+        // ═════════════════════════════════════════════
+        // Inserta cabecera + lista de detalles en una sola
+        // transacción de BD (BeginTransaction/Commit/Rollback):
+        // una venta con varios artículos nunca debe quedar a
+        // medias (ej. cabecera creada pero el descuento de stock
+        // de un artículo falla por falta de existencias). Si
+        // cualquier paso lanza excepción -- incluido el RAISERROR
+        // de "stock insuficiente" que puede venir del SP FIFO
+        // (spinsertar_detalle_venta) -- el catch hace Rollback()
+        // antes de relanzar, dejando la BD exactamente como
+        // estaba antes de intentar la venta.
         // Devuelve (idventa, numeroFactura) o lanza excepción si el stock es insuficiente.
+        // ═════════════════════════════════════════════
         public (int idventa, string numeroFactura) Insertar(DVenta v, List<DDetalleVenta> detalle, int? idCaja = null)
         {
             using var con = Conexion.GetConnection();

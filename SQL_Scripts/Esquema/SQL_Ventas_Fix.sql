@@ -79,6 +79,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    -- ─────────────────────────────────────────────
+    -- Numeración fiscal (SAR Honduras): el correlativo
+    -- se genera de forma centralizada (spgenerarcodigo) para
+    -- que nunca se repita entre ventas concurrentes. Si la
+    -- empresa ya configuró establecimiento/punto de emisión/
+    -- tipo de documento en la tabla "numeracion", se arma el
+    -- número completo con el formato exigido por la SAR
+    -- (EEE-PPP-TT-NNNNNNNN); si no, se usa solo el correlativo
+    -- como respaldo para no bloquear la venta.
+    -- ─────────────────────────────────────────────
     -- Generar correlativo
     DECLARE @correlativo VARCHAR(20);
     EXEC spgenerarcodigo 'FACTURA', @correlativo OUTPUT;
@@ -96,6 +106,15 @@ BEGIN
         ELSE @correlativo
     END;
 
+    -- ─────────────────────────────────────────────
+    -- Cálculo del total: el ISV (impuesto sobre ventas
+    -- de Honduras) se toma de la configuración de la empresa
+    -- en vez de hardcodearlo, porque la tasa puede cambiar por
+    -- ley o variar entre régimen fiscal formal/simplificado.
+    -- @descuento llega aquí ya como MONTO en lempiras (no
+    -- porcentaje) — la conversión de % a monto ya se hizo en
+    -- el cliente antes de enviar el POST.
+    -- ─────────────────────────────────────────────
     -- ISV desde empresa (default 15)
     DECLARE @isv_pct DECIMAL(5,2) = 15;
     SELECT TOP 1 @isv_pct = ISNULL(isv, 15) FROM empresa;
@@ -140,6 +159,20 @@ BEGIN
     DECLARE @stock_disponible  INT;
     DECLARE @usar              INT;
 
+    -- ═════════════════════════════════════════════
+    -- Descuento de stock por método FIFO (First In, First
+    -- Out): cada venta puede consumir unidades de VARIOS
+    -- lotes de ingreso distintos del mismo artículo, siempre
+    -- empezando por el lote más antiguo (ORDER BY
+    -- iddetalle_ingreso ASC). Esto es lo que permite que el
+    -- costo real de cada venta se calcule correctamente
+    -- cuando el mismo artículo se compró en momentos distintos
+    -- a precios de compra diferentes. El cursor recorre lote
+    -- por lote, tomando de cada uno lo que tenga disponible
+    -- hasta completar la cantidad pedida (@usar = mínimo entre
+    -- lo que falta y lo que queda en el lote actual), y crea
+    -- una fila de detalle_venta por cada lote tocado.
+    -- ═════════════════════════════════════════════
     -- FIFO: lote más antiguo primero
     DECLARE cur CURSOR LOCAL FAST_FORWARD FOR
         SELECT iddetalle_ingreso, stock_actual
@@ -171,6 +204,11 @@ BEGIN
 
     CLOSE cur; DEALLOCATE cur;
 
+    -- Si se recorrieron todos los lotes disponibles y aún falta
+    -- cantidad por cubrir, no hay stock real suficiente: se
+    -- aborta la venta de este artículo con RAISERROR (el
+    -- llamador, spinsertar_venta/DVenta.cs, corre todo dentro
+    -- de una transacción que revierte si esto falla).
     IF @restante > 0
         RAISERROR('Stock insuficiente para el artículo id %d. Faltan %d unidades.',
                   16, 1, @idarticulo, @restante);

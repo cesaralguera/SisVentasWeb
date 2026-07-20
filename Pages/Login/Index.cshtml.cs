@@ -28,6 +28,18 @@ namespace SisVentasWeb.Pages.Login
             return Page();
         }
 
+        // ═════════════════════════════════════════════
+        // La verificación de credenciales, el conteo de intentos
+        // fallidos y el bloqueo por demasiados intentos NO se hacen
+        // aquí en C#, sino dentro de NTrabajador.Login (que llama a
+        // un stored procedure): la BD es quien decide y devuelve un
+        // "Resultado" textual con 4 valores posibles ("OK",
+        // "CREDENCIALES", "BLOQUEADO", "DESACTIVADO"). Aquí solo se
+        // traduce cada resultado a un mensaje para el usuario y se
+        // decide qué hacer -- nunca se revela al usuario CUÁL de los
+        // dos datos (usuario o contraseña) fue el que falló, para no
+        // facilitarle a un atacante adivinar cuentas válidas.
+        // ═════════════════════════════════════════════
         public async Task<IActionResult> OnPostAsync(string usuario, string password)
         {
             try
@@ -73,6 +85,13 @@ namespace SisVentasWeb.Pages.Login
                 var rol = fila["Rol"].ToString()!;
                 var cfg = ConfiguracionSistemaProvider.Obtener();
 
+                // Modo mantenimiento (configurable desde el módulo
+                // Mantenimiento): bloquea CUALQUIER inicio de sesión
+                // nuevo que no sea de un Administrador, pero no cierra
+                // las sesiones que ya estaban abiertas -- así se puede
+                // sacar al sistema de línea para el resto del personal
+                // sin interrumpir a un administrador que ya está
+                // trabajando (ej. mientras se genera un respaldo).
                 if (cfg.ModoMantenimiento && rol != "Administrador")
                 {
                     Error = "El sistema está en mantenimiento. Intente más tarde o contacte al administrador.";
@@ -90,6 +109,10 @@ namespace SisVentasWeb.Pages.Login
 
                 var identity  = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                 var principal = new ClaimsPrincipal(identity);
+                // El tiempo de expiracion de la sesion tambien viene de
+                // la configuracion (no de un valor fijo en Program.cs),
+                // asi que un cambio en Mantenimiento aplica desde el
+                // proximo login, sin reiniciar la aplicacion.
                 var props = new AuthenticationProperties
                 {
                     IsPersistent = true,
