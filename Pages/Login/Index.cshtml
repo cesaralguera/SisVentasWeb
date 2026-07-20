@@ -9,8 +9,64 @@
   <title>SIIF — Iniciar sesión</title>
   <link rel="stylesheet" href="~/css/tema.css"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <style>
+    body.login-body {
+      background: radial-gradient(circle at 15% 15%, var(--morado-suave) 0%, var(--fondo-pagina) 45%);
+      min-height: 100vh;
+    }
+    .login-page { min-height: 100vh; padding: 24px; }
+    .login-card {
+      border-radius: 26px;
+      box-shadow: 0 24px 60px -20px rgba(83,74,183,.3), 0 4px 18px rgba(20,20,40,.05);
+      animation: loginCardIn .45s cubic-bezier(.2,.7,.3,1) both;
+    }
+    @@keyframes loginCardIn {
+      from { opacity: 0; transform: translateY(18px) scale(.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .login-logo .logo-big {
+      border-radius: 20px;
+      box-shadow: 0 10px 22px -8px rgba(83,74,183,.55);
+    }
+
+    /* Cajas de texto redondeadas con icono */
+    .login-field { position: relative; }
+    .login-field .field-icon {
+      position: absolute; left: 17px; top: 50%; transform: translateY(-50%);
+      color: var(--texto-sec); font-size: 16px; pointer-events: none; transition: color .15s;
+    }
+    .login-input {
+      width: 100%; padding: 14px 16px 14px 46px; border: 1.5px solid var(--borde);
+      border-radius: 16px; font-size: 14.5px; color: var(--texto-prim);
+      background: #FBFBFE; outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .login-input::placeholder { color: #A9A9C2; }
+    .login-input:focus {
+      border-color: var(--morado); background: #fff;
+      box-shadow: 0 0 0 4px rgba(83,74,183,.12);
+    }
+    .login-field:focus-within .field-icon { color: var(--morado); }
+    #inpPassword { padding-right: 46px; }
+    .toggle-pass {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--texto-sec); cursor: pointer;
+      font-size: 16px; padding: 6px; line-height: 1; border-radius: 8px; transition: color .15s;
+    }
+    .toggle-pass:hover { color: var(--morado); }
+
+    .btn-login {
+      width: 100%; border: none; border-radius: 16px; padding: 14px;
+      background: linear-gradient(135deg, var(--morado), var(--morado-hover));
+      color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 10px 22px -10px rgba(83,74,183,.65);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn-login:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -10px rgba(83,74,183,.75); }
+    .btn-login:active { transform: translateY(0); }
+  </style>
 </head>
-<body>
+<body class="login-body">
 
 <div class="login-page">
   <div class="login-card">
@@ -31,18 +87,25 @@
       @Html.AntiForgeryToken()
       <div class="form-group">
         <label class="form-label">Usuario</label>
-        <input class="form-input" type="text" name="Usuario"
-               placeholder="Ingrese su usuario" required autofocus
-               style="width:100%;"/>
+        <div class="login-field">
+          <i class="bi bi-person field-icon"></i>
+          <input class="login-input" type="text" name="Usuario" id="inpUsuario"
+                 placeholder="Ingrese su usuario" required autofocus/>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Contraseña</label>
-        <input class="form-input" type="password" name="Password"
-               placeholder="Ingrese su contraseña" required
-               style="width:100%;"/>
+        <div class="login-field">
+          <i class="bi bi-lock field-icon"></i>
+          <input class="login-input" type="password" name="Password" id="inpPassword"
+                 placeholder="Ingrese su contraseña" required/>
+          <button type="button" class="toggle-pass" id="btnTogglePass" tabindex="-1"
+                  aria-label="Mostrar u ocultar contraseña">
+            <i class="bi bi-eye" id="iconTogglePass"></i>
+          </button>
+        </div>
       </div>
-      <button type="submit" class="btn-primary"
-              style="width:100%;justify-content:center;padding:12px;font-size:15px;">
+      <button type="submit" class="btn-login">
         <i class="bi bi-box-arrow-in-right"></i> Ingresar
       </button>
     </form>
@@ -54,17 +117,31 @@
 </div>
 
 <script>
-// Mayusculas en usuario (no en password)
+// Mayusculas en usuario (no en password, incluso si se revela con el ojo)
 (function () {
   document.addEventListener('input', function (e) {
     var el = e.target;
     if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+        && el.id !== 'inpPassword'
         && (el.type || '').toLowerCase() !== 'password'
         && (el.type || '').toLowerCase() !== 'email') {
       var pos = el.selectionStart;
       el.value = el.value.toUpperCase();
       try { el.setSelectionRange(pos, pos); } catch (x) {}
     }
+  });
+})();
+
+// Mostrar / ocultar contraseña
+(function () {
+  var btn  = document.getElementById('btnTogglePass');
+  var inp  = document.getElementById('inpPassword');
+  var icon = document.getElementById('iconTogglePass');
+  btn.addEventListener('click', function () {
+    var revelando = inp.type === 'password';
+    inp.type = revelando ? 'text' : 'password';
+    icon.classList.toggle('bi-eye', !revelando);
+    icon.classList.toggle('bi-eye-slash', revelando);
   });
 })();
 </script>
