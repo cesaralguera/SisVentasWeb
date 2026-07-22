@@ -176,13 +176,7 @@ table.siif-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   padding: 40px 44px; width: 100%; max-width: 420px;
 }
 .login-logo { text-align: center; margin-bottom: 28px; }
-.login-logo .logo-big {
-  width: 56px; height: 56px; border-radius: 14px; background: var(--morado);
-  display: inline-flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 22px; font-weight: 700; margin-bottom: 12px;
-}
-.login-logo h1 { font-size: 20px; font-weight: 700; color: var(--texto-prim); margin: 0; }
-.login-logo p  { font-size: 13px; color: var(--texto-sec); margin: 4px 0 0; }
+.login-logo-img { max-width: 100%; height: auto; }
 
 /* ── Modal ── */
 .modal-overlay {

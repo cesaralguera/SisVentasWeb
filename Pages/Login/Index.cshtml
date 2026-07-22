@@ -24,11 +24,6 @@
       from { opacity: 0; transform: translateY(18px) scale(.97); }
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
-    .login-logo .logo-big {
-      border-radius: 20px;
-      box-shadow: 0 10px 22px -8px rgba(83,74,183,.55);
-    }
-
     /* Cajas de texto redondeadas con icono */
     .login-field { position: relative; }
     .login-field .field-icon {
@@ -71,9 +66,7 @@
 <div class="login-page">
   <div class="login-card">
     <div class="login-logo">
-      <div class="logo-big">SI</div>
-      <h1>SIIF Sistema</h1>
-      <p>Inventario y Facturación</p>
+      <img src="~/img/logos/siif-logo.png" alt="SIIF - Sistema de Inventario y Facturación" class="login-logo-img" />
     </div>
 
     @if (!string.IsNullOrEmpty(Model.Error))
