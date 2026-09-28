@@ -10,9 +10,29 @@ namespace SisVentasWeb.Pages.Numeracion
     [Authorize(Roles = "Administrador")]
     public class IndexModel : PageModel
     {
-        public DataTable Numeraciones { get; set; } = new();
+        public DataTable Numeraciones        { get; set; } = new();
+        public bool      UsarNumeracionFiscal { get; set; } = true;
 
-        public void OnGet() => Numeraciones = NNumeracion.Mostrar();
+        public void OnGet()
+        {
+            Numeraciones = NNumeracion.Mostrar();
+
+            var emp = new DEmpresa().Obtener();
+            if (emp.Rows.Count > 0 && emp.Rows[0]["usar_numeracion_fiscal"] != DBNull.Value)
+                UsarNumeracionFiscal = Convert.ToBoolean(emp.Rows[0]["usar_numeracion_fiscal"]);
+        }
+
+        public IActionResult OnPostToggleFiscal(bool usarFiscal)
+        {
+            var rpta = new DEmpresa().ActualizarUsarNumeracionFiscal(usarFiscal);
+            TempData["Mensaje"] = rpta == "OK"
+                ? (usarFiscal
+                    ? "Las ventas nuevas usarán la numeración fiscal CAI."
+                    : "Las ventas nuevas usarán la numeración interna (sin CAI, RECIBO).")
+                : rpta;
+            TempData["EsError"] = rpta != "OK";
+            return RedirectToPage();
+        }
 
         public IActionResult OnPostGuardar(
             int      IdNumeracion,

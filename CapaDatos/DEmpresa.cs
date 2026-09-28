@@ -46,6 +46,19 @@ namespace SisVentasWeb.CapaDatos
             return cmd.ExecuteNonQuery() >= 0 ? "OK" : "No se actualizó";
         }
 
+        // Toggle independiente del formulario general de empresa: decide si
+        // las ventas nuevas usan la numeración fiscal CAI o la numeración
+        // interna sin CAI (ver módulo Numeraciones). Es una sola fila, así
+        // que un UPDATE sin WHERE alcanza (mismo patrón que el resto de
+        // "tabla de una fila" del proyecto, ej. configuracion_sistema).
+        public string ActualizarUsarNumeracionFiscal(bool usarFiscal)
+        {
+            using var con = Conexion.GetConnection(); con.Open();
+            using var cmd = new SqlCommand("UPDATE empresa SET usar_numeracion_fiscal = @v", con);
+            cmd.Parameters.Add(new SqlParameter("@v", SqlDbType.Bit) { Value = usarFiscal });
+            return cmd.ExecuteNonQuery() >= 0 ? "OK" : "No se actualizó";
+        }
+
         private static void AgregarParametros(SqlCommand cmd, DEmpresa e)
         {
             cmd.Parameters.Add(new SqlParameter("@razon_social",    SqlDbType.VarChar, 150) { Value = e.RazonSocial });

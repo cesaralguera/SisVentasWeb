@@ -28,6 +28,22 @@ namespace SisVentasWeb.CapaDatos
             return dt;
         }
 
+        // Datos SAR (cai/rango/fecha límite) de un tipo de numeración
+        // puntual -- usado al imprimir/reimprimir una venta para saber
+        // con cuál numeración se generó (FACTURA fiscal o FACTURA_INTERNA).
+        public DataTable ObtenerDatosPorTipo(string tipo)
+        {
+            var dt = new DataTable();
+            using var con = Conexion.GetConnection();
+            var sql = @"SELECT cai, rango_inicio, rango_fin, fecha_limite_emision,
+                               numero_establecimiento, numero_punto_emision, tipo_documento
+                        FROM numeracion WHERE tipo = @tipo";
+            using var cmd = new SqlCommand(sql, con);
+            cmd.Parameters.Add(new SqlParameter("@tipo", SqlDbType.VarChar, 30) { Value = tipo });
+            new SqlDataAdapter(cmd).Fill(dt);
+            return dt;
+        }
+
         public string Editar(DNumeracion n)
         {
             using var con = Conexion.GetConnection(); con.Open();

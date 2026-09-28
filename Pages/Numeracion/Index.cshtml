@@ -14,14 +14,42 @@
   System.Data.DataRow? rowFact = null;
   System.Data.DataRow? rowCli  = null;
   System.Data.DataRow? rowProv = null;
+  System.Data.DataRow? rowInt  = null;
   foreach (System.Data.DataRow r in Model.Numeraciones.Rows)
   {
-    if (r["tipo"].ToString() == "ARTICULO")  rowArt  = r;
-    if (r["tipo"].ToString() == "FACTURA")   rowFact = r;
-    if (r["tipo"].ToString() == "CLIENTE")   rowCli  = r;
-    if (r["tipo"].ToString() == "PROVEEDOR") rowProv = r;
+    if (r["tipo"].ToString() == "ARTICULO")         rowArt  = r;
+    if (r["tipo"].ToString() == "FACTURA")          rowFact = r;
+    if (r["tipo"].ToString() == "CLIENTE")          rowCli  = r;
+    if (r["tipo"].ToString() == "PROVEEDOR")        rowProv = r;
+    if (r["tipo"].ToString() == "FACTURA_INTERNA")  rowInt  = r;
   }
 }
+
+<!-- ===================== TOGGLE: numeración fiscal vs interna ===================== -->
+<div class="card" style="margin-bottom:20px">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;flex-wrap:wrap;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <i class="bi @(Model.UsarNumeracionFiscal ? "bi-shield-check" : "bi-receipt-cutoff")"
+         style="font-size:22px;color:var(--morado)"></i>
+      <div>
+        <div style="font-weight:700;font-size:15px">¿Cómo numerar las ventas nuevas?</div>
+        <div style="font-size:12px;color:var(--texto-sec)">
+          @(Model.UsarNumeracionFiscal
+            ? "Usando la numeración fiscal CAI (imprime como FACTURA)."
+            : "Usando la numeración interna, sin gastar el rango CAI (imprime como RECIBO).")
+        </div>
+      </div>
+    </div>
+    <form method="post" asp-page-handler="ToggleFiscal" style="display:flex;align-items:center;gap:10px">
+      <input type="hidden" name="usarFiscal" value="@(Model.UsarNumeracionFiscal ? "false" : "true")"/>
+      <label class="toggle-switch">
+        <input type="checkbox" @(Model.UsarNumeracionFiscal ? "checked" : "") onchange="this.form.submit()"/>
+        <span class="toggle-slider"></span>
+      </label>
+      <span style="font-size:13px;font-weight:600">@(Model.UsarNumeracionFiscal ? "Fiscal (CAI)" : "Interna (RECIBO)")</span>
+    </form>
+  </div>
+</div>
 
 <!-- ===================== CARD ARTÍCULOS ===================== -->
 @if (rowArt != null)
@@ -272,6 +300,96 @@
     }
   </div>
 }
+
+<!-- ===================== CARD NUMERACIÓN INTERNA (sin CAI) ===================== -->
+@if (rowInt != null)
+{
+  var sig     = Convert.ToInt32(rowInt["siguiente_numero"]);
+  var lon     = Convert.ToInt32(rowInt["longitud_numero"]);
+  var ejemplo = sig.ToString().PadLeft(lon, '0');
+  var activo  = rowInt["estado"] != DBNull.Value && Convert.ToBoolean(rowInt["estado"]);
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header-bar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="bi bi-receipt-cutoff" style="font-size:20px;color:var(--morado)"></i>
+        <div>
+          <div style="font-weight:700;font-size:15px">Numeración interna (sin CAI)</div>
+          <div style="font-size:12px;color:var(--texto-sec)">@rowInt["descripcion"]</div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="abrirModalInt(
+        @rowInt["id_numeracion"], 'FACTURA_INTERNA', '@rowInt["descripcion"]',
+        @sig, @lon, @(activo ? "true" : "false"))">
+        <i class="bi bi-gear"></i> Configurar
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px">
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Siguiente número</div>
+        <div style="font-size:28px;font-weight:700;color:var(--morado)">@sig</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Longitud</div>
+        <div style="font-size:28px;font-weight:700">@lon</div>
+        <div style="font-size:11px;color:var(--texto-sec)">dígitos</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Próximo recibo</div>
+        <div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:.1em;color:#065F46">@ejemplo</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:11px;color:var(--texto-sec);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Estado</div>
+        <span class="badge @(activo ? "badge-success" : "badge-danger")" style="font-size:13px">
+          @(activo ? "Activo" : "Inactivo")
+        </span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===== Modal Numeración interna (simple) ===== -->
+<div class="modal-overlay" id="modalInt">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-receipt-cutoff"></i> Configurar numeración interna</span>
+      <button class="modal-close" onclick="cerrarModal('modalInt')">&#x2715;</button>
+    </div>
+    <form method="post" asp-page-handler="Guardar">
+      <input type="hidden" name="IdNumeracion" id="hIdInt"/>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input class="form-control" name="Descripcion" id="fDescInt" required/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Siguiente número</label>
+          <input class="form-control" name="SiguienteNumero" id="fSigInt" type="number" min="1" oninput="actualizarEjemplo('Int')"/>
+          <small style="color:var(--texto-sec);font-size:11px">Cambiar solo para correcciones</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitud (dígitos)</label>
+          <input class="form-control" name="LongitudNumero" id="fLonInt" type="number" min="1" max="15" oninput="actualizarEjemplo('Int')"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Próximo recibo</label>
+          <input class="form-control" id="fEjemploInt" readonly style="background:#F3F4F6;font-family:monospace;letter-spacing:.08em;font-weight:700"/>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+        <label class="toggle-switch">
+          <input type="checkbox" name="Estado" id="fEstadoInt" value="true"/>
+          <span class="toggle-slider"></span>
+        </label>
+        <span id="fEstadoLblInt" style="font-size:14px;font-weight:600">Activo</span>
+        <input type="hidden" name="Estado" value="false"/>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="cerrarModal('modalInt')">Cancelar</button>
+        <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <!-- ===== Modal Artículos (simple) ===== -->
 <div class="modal-overlay" id="modalArt">
@@ -568,5 +686,17 @@ function abrirModalSar(id, tipo, desc, sig, lon, cai, ri, rf, fecha, estab, punt
   document.getElementById('modalSar').classList.add('show');
 }
 document.getElementById('fEstadoSar').addEventListener('change', function() { setToggle('Sar', this.checked); });
+
+// Modal numeración interna (sin CAI)
+function abrirModalInt(id, tipo, desc, sig, lon, estado) {
+  document.getElementById('hIdInt').value    = id;
+  document.getElementById('fDescInt').value  = desc;
+  document.getElementById('fSigInt').value   = sig;
+  document.getElementById('fLonInt').value   = lon;
+  setToggle('Int', estado);
+  actualizarEjemplo('Int');
+  document.getElementById('modalInt').classList.add('show');
+}
+document.getElementById('fEstadoInt').addEventListener('change', function() { setToggle('Int', this.checked); });
 </script>
 }

@@ -170,6 +170,8 @@ GO
 -- el indice unico filtrado UQ_articulo_codbarra (WHERE codbarra
 -- IS NOT NULL), que SQL Server exige para poder escribir en ella.
 -- =============================================
+-- SUPERADO por SQL_Venta_Por_Peso.sql (agrega @vendido_por_peso a
+-- spinsertar_articulo y speditar_articulo).
 SET QUOTED_IDENTIFIER ON;
 GO
 CREATE OR ALTER PROCEDURE spinsertar_articulo
