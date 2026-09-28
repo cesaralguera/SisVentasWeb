@@ -20,7 +20,9 @@ GO
 
 -- =============================================
 -- 2. splogin con control de bloqueo
---    Max intentos: 3. Auto-desbloqueo: 1 minuto.
+--    Max intentos: 3. Auto-desbloqueo: 5 minutos.
+--    Única definición de splogin/spmostrar_trabajador en el esquema
+--    (SQL_Trabajador.sql ya no las redefine, ver su comentario).
 -- =============================================
 IF OBJECT_ID('splogin','P') IS NOT NULL DROP PROC splogin;
 GO
@@ -32,7 +34,7 @@ BEGIN
     SET NOCOUNT ON;
 
     DECLARE @max_intentos INT = 3;
-    DECLARE @minutos_bloqueo INT = 1;
+    DECLARE @minutos_bloqueo INT = 5;
 
     DECLARE @idtrabajador   INT;
     DECLARE @bloqueado      BIT;

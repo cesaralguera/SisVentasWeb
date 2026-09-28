@@ -33,21 +33,13 @@ namespace SisVentasWeb.Pages.Ventas
 
             Ventas        = NVenta.Mostrar(desde, hasta, estado);
             EmpresaInfo   = new DEmpresa().Obtener();
-            NumeracionSar = GetNumeracionFactura();
+            // Datos SAR de la numeración fiscal -- se usan solo cuando la
+            // venta seleccionada para reimprimir se generó como FACTURA
+            // (el toggle en JS decide, con el tipo_comprobante de cada
+            // venta, si mostrar este bloque o el rótulo RECIBO en su lugar).
+            NumeracionSar = NNumeracion.ObtenerDatosPorTipo("FACTURA");
 
             CalcularMetricas();
-        }
-
-        private static DataTable GetNumeracionFactura()
-        {
-            var dt = new DataTable();
-            using var con = Conexion.GetConnection();
-            var sql = @"SELECT cai, rango_inicio, rango_fin, fecha_limite_emision,
-                               numero_establecimiento, numero_punto_emision, tipo_documento
-                        FROM numeracion WHERE tipo = 'FACTURA'";
-            new Microsoft.Data.SqlClient.SqlDataAdapter(
-                new Microsoft.Data.SqlClient.SqlCommand(sql, con)).Fill(dt);
-            return dt;
         }
 
         private void CalcularMetricas()
@@ -97,7 +89,7 @@ namespace SisVentasWeb.Pages.Ventas
                 codigo         = r["codigo"]?.ToString(),
                 nombre_articulo= r["nombre_articulo"]?.ToString(),
                 presentacion   = r["presentacion"]?.ToString(),
-                cantidad       = r["cantidad"] != DBNull.Value ? Convert.ToInt32(r["cantidad"]) : 0,
+                cantidad       = r["cantidad"] != DBNull.Value ? Convert.ToDecimal(r["cantidad"]) : 0m,
                 precio_unitario= r["precio_unitario"] != DBNull.Value ? Convert.ToDecimal(r["precio_unitario"]) : 0m,
                 subtotal_linea = r["subtotal_linea"]  != DBNull.Value ? Convert.ToDecimal(r["subtotal_linea"])  : 0m
             });

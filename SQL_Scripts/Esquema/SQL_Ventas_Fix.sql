@@ -62,6 +62,10 @@ GO
 
 -- ─────────────────────────────────────────────
 -- 4. spinsertar_venta
+--    SUPERADO por SQL_Numeracion_Alternativa.sql (agrega el soporte
+--    de numeración interna sin CAI) -- se deja aquí porque este
+--    script sigue siendo necesario para reconstruir el esquema
+--    desde cero (ver SQL_Scripts/README.md).
 -- ─────────────────────────────────────────────
 IF OBJECT_ID('spinsertar_venta','P') IS NOT NULL DROP PROCEDURE spinsertar_venta;
 GO
@@ -142,6 +146,8 @@ GO
 -- 5. spinsertar_detalle_venta  (FIFO)
 --    Usa columna precio_venta (nombre original).
 --    Almacena idarticulo directamente.
+--    SUPERADO por SQL_Venta_Por_Peso.sql (cantidad pasa de INT a
+--    DECIMAL para soportar ventas por peso/libras).
 -- ─────────────────────────────────────────────
 IF OBJECT_ID('spinsertar_detalle_venta','P') IS NOT NULL DROP PROCEDURE spinsertar_detalle_venta;
 GO
@@ -250,6 +256,9 @@ GO
 
 -- ─────────────────────────────────────────────
 -- 7. spmostrar_venta
+--    SUPERADO por SQL_Numeracion_Alternativa.sql (agrega la columna
+--    tipo_comprobante al SELECT) -- se deja aquí por la misma razón
+--    que spinsertar_venta arriba.
 -- ─────────────────────────────────────────────
 IF OBJECT_ID('spmostrar_venta','P') IS NOT NULL DROP PROCEDURE spmostrar_venta;
 GO
@@ -319,6 +328,7 @@ GO
 
 -- ─────────────────────────────────────────────
 -- 9. spstock_venta  — artículos activos para POS
+--    SUPERADO por SQL_Venta_Por_Peso.sql (agrega vendido_por_peso).
 -- ─────────────────────────────────────────────
 IF OBJECT_ID('spstock_venta','P') IS NOT NULL DROP PROCEDURE spstock_venta;
 GO

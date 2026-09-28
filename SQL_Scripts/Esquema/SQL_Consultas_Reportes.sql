@@ -39,7 +39,9 @@ AS
       AND (@hasta IS NULL OR CAST(i.fecha AS DATE) <= @hasta)
     GROUP BY i.idingreso, p.razon_social, t.nombre, t.apellidos,
              i.fecha, i.tipo_comprobante, i.serie, i.correlativo, i.igv, i.estado
-    ORDER BY i.fecha DESC
+    -- Desempate determinístico cuando varios ingresos comparten la
+    -- misma fecha de factura (ver nota en SQL_Ingreso_Procedures_Faltantes.sql).
+    ORDER BY i.fecha DESC, i.idingreso DESC
 GO
 
 -- 3. Top artículos más vendidos

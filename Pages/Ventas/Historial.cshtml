@@ -107,7 +107,13 @@
           var tipoPago = row["tipo_pago"]?.ToString() ?? "";
           var cambio   = tipoPago == "EFECTIVO" ? montoPag - total : 0m;
           <tr>
-            <td><span class="badge badge-info" style="font-family:monospace">@row["numero_factura"]</span></td>
+            <td>
+              <span class="badge badge-info" style="font-family:monospace">@row["numero_factura"]</span>
+              @if (row["tipo_comprobante"]?.ToString() == "FACTURA_INTERNA")
+              {
+                <span class="badge badge-warning" style="font-size:9px;margin-left:4px" title="Sin numeración fiscal CAI">RECIBO</span>
+              }
+            </td>
             <td style="font-size:12px">
               <strong>@Convert.ToDateTime(row["fecha"]).ToString("dd/MM/yyyy")</strong><br/>
               <span style="color:var(--texto-sec)">@Convert.ToDateTime(row["fecha"]).ToString("HH:mm")</span>
@@ -143,6 +149,7 @@
                 data-montopagado="@montoPag.ToString("N2")"
                 data-cambio="@cambio.ToString("N2")"
                 data-estado="@row["estado"]"
+                data-tipocomprobante="@row["tipo_comprobante"]"
                 onclick="verDetalle(this)" title="Ver detalle">
                 <i class="bi bi-eye"></i>
               </button>
@@ -161,6 +168,7 @@
                 data-montopagado="@montoPag.ToString("N2")"
                 data-cambio="@cambio.ToString("N2")"
                 data-estado="@row["estado"]"
+                data-tipocomprobante="@row["tipo_comprobante"]"
                 onclick="reimprimir(this)" title="Reimprimir">
                 <i class="bi bi-printer"></i>
               </button>
@@ -276,7 +284,7 @@
     <div class="fac-sub">Régimen: @emp["regimen_fiscal"]</div>
   }
   <div class="fac-linea"></div>
-  <div class="fac-tipo">FACTURA</div>
+  <div id="fImpTipo" class="fac-tipo">FACTURA</div>
   <div id="fImpNumero" class="fac-numero"></div>
   <div id="fImpFecha" class="fac-sub"></div>
   <div id="fImpCliente" class="fac-sub"></div>
@@ -290,24 +298,27 @@
 
   @if (caiVal != null)
   {
-    <div class="fac-linea"></div>
-    <div class="fac-sar-lbl">CAI:</div>
-    <div class="fac-sar-val">@caiVal</div>
-    <div class="fac-sar-lbl">Rango autorizado:</div>
-    <div class="fac-sar-val">@rangoIni — @rangoFin</div>
-    if (fechaLim != null)
-    {
-      <div class="fac-sar-lbl">Fecha límite emisión: <strong>@fechaLim</strong></div>
-    }
+    <div id="fImpSar">
+      <div class="fac-linea"></div>
+      <div class="fac-sar-lbl">CAI:</div>
+      <div class="fac-sar-val">@caiVal</div>
+      <div class="fac-sar-lbl">Rango autorizado:</div>
+      <div class="fac-sar-val">@rangoIni — @rangoFin</div>
+      if (fechaLim != null)
+      {
+        <div class="fac-sar-lbl">Fecha límite emisión: <strong>@fechaLim</strong></div>
+      }
+    </div>
   }
 
   <div class="fac-linea"></div>
   <div class="fac-pie">¡Gracias por su compra!</div>
-  <div class="fac-obligacion">
+  <div id="fImpObligacion" class="fac-obligacion">
     La adquisición de este bien o servicio genera<br/>
     la obligación de emitir y exigir factura.<br/>
     <strong>Original: cliente &nbsp;|&nbsp; Copia: emisor</strong>
   </div>
+  <div id="fImpSinFiscal" class="fac-obligacion" style="display:none">Documento sin validez fiscal.</div>
 </div>
 
 @section Scripts {
@@ -317,7 +328,8 @@ var _ventaActual = null;
 function verDetalle(btn) {
   var d = btn.dataset;
   _ventaActual = d;
-  document.getElementById('mTitulo').textContent  = 'Venta — Factura ' + d.factura;
+  var rotulo = d.tipocomprobante !== 'FACTURA_INTERNA' ? 'Factura' : 'Recibo';
+  document.getElementById('mTitulo').textContent  = 'Venta — ' + rotulo + ' ' + d.factura;
   document.getElementById('mFecha').textContent   = d.fecha;
   document.getElementById('mCliente').textContent = d.cliente;
   document.getElementById('mCajero').textContent  = d.cajero;
@@ -355,7 +367,7 @@ function verDetalle(btn) {
         html += '<tr>' +
           '<td>' + i.nombre_articulo + '</td>' +
           '<td style="font-size:11px;color:var(--texto-sec)">' + i.presentacion + '</td>' +
-          '<td style="text-align:center">' + i.cantidad + '</td>' +
+          '<td style="text-align:center">' + parseFloat(i.cantidad).toFixed(3).replace(/\.?0+$/, '') + '</td>' +
           '<td style="text-align:right;white-space:nowrap">L. ' + parseFloat(i.precio_unitario).toFixed(2) + '</td>' +
           '<td style="text-align:right;font-weight:600;white-space:nowrap">L. ' + parseFloat(i.subtotal_linea).toFixed(2) + '</td>' +
         '</tr>';
@@ -371,9 +383,21 @@ function cerrarModal() { document.getElementById('modalDetalle').classList.remov
 function imprimirDesdeModal() {
   if (!_ventaActual) return;
   var d = _ventaActual;
-  document.getElementById('fImpNumero').textContent  = 'FACTURA ' + d.factura;
+  var esFiscal = d.tipocomprobante !== 'FACTURA_INTERNA';
+  var rotulo   = esFiscal ? 'FACTURA' : 'RECIBO';
+
+  document.getElementById('fImpTipo').textContent    = rotulo;
+  document.getElementById('fImpNumero').textContent  = rotulo + ' ' + d.factura;
   document.getElementById('fImpFecha').textContent   = 'Fecha: ' + d.fecha;
   document.getElementById('fImpCliente').textContent = 'Cliente: ' + d.cliente;
+
+  // Datos CAI y texto de obligación fiscal solo aplican a documentos
+  // generados con la numeración fiscal -- una venta hecha con la
+  // numeración interna nunca debe imprimirse como si fuera FACTURA.
+  var sarEl = document.getElementById('fImpSar');
+  if (sarEl) sarEl.style.display = esFiscal ? '' : 'none';
+  document.getElementById('fImpObligacion').style.display = esFiscal ? '' : 'none';
+  document.getElementById('fImpSinFiscal').style.display  = esFiscal ? 'none' : '';
 
   // Copiar tabla del modal
   var tbody = document.getElementById('tbodyDetalle').innerHTML;

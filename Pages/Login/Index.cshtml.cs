@@ -18,7 +18,6 @@ namespace SisVentasWeb.Pages.Login
         }
 
         public string Error { get; set; } = "";
-        private int _intentos => HttpContext.Session.GetInt32("intentos") ?? 0;
 
         public IActionResult OnGet()
         {
@@ -119,7 +118,6 @@ namespace SisVentasWeb.Pages.Login
                     ExpiresUtc   = DateTimeOffset.UtcNow.AddMinutes(cfg.MinutosExpiracionSesion)
                 };
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
-                HttpContext.Session.Remove("intentos");
 
                 return RedirectToPage("/Dashboard/Index");
             }

@@ -35,23 +35,9 @@ IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
     ALTER TABLE trabajador ADD estado BIT NOT NULL DEFAULT 1;
 GO
 
--- 3. splogin — verifica credenciales y devuelve datos del trabajador
-IF OBJECT_ID('splogin','P') IS NOT NULL DROP PROC splogin;
-GO
-CREATE PROC splogin
-    @usuario  VARCHAR(30),
-    @password VARCHAR(100)
-AS
-    SELECT
-        t.idtrabajador  AS UsuarioID,
-        t.nombre        AS Nombre,
-        t.apellidos     AS Apellidos,
-        t.acceso        AS Rol
-    FROM trabajador t
-    WHERE t.usuario  = @usuario
-      AND t.password = @password
-      AND t.estado   = 1          -- solo trabajadores activos pueden ingresar
-GO
+-- 3. splogin — definido en SQL_Login_Lockout.sql (control de bloqueo por
+--    intentos fallidos). Ese script debe ejecutarse SIEMPRE después de este
+--    para que el splogin con bloqueo quede vigente; no redefinir aquí.
 
 -- 4. spinsertar_trabajador
 IF OBJECT_ID('spinsertar_trabajador','P') IS NOT NULL DROP PROC spinsertar_trabajador;
@@ -144,27 +130,9 @@ AS
     DELETE FROM trabajador WHERE idtrabajador = @idtrabajador
 GO
 
--- 7. spmostrar_trabajador
-IF OBJECT_ID('spmostrar_trabajador','P') IS NOT NULL DROP PROC spmostrar_trabajador;
-GO
-CREATE PROC spmostrar_trabajador
-AS
-    SELECT
-        idtrabajador,
-        nombre,
-        apellidos,
-        ISNULL(sexo, '')           AS sexo,
-        fecha_nacimiento,
-        ISNULL(num_documento, '')  AS num_documento,
-        ISNULL(direccion, '')      AS direccion,
-        ISNULL(telefono, '')       AS telefono,
-        ISNULL(email, '')          AS email,
-        acceso,
-        usuario,
-        ISNULL(estado, 1)          AS estado
-    FROM trabajador
-    ORDER BY apellidos, nombre
-GO
+-- 7. spmostrar_trabajador — definido en SQL_Login_Lockout.sql (incluye las
+--    columnas de bloqueo). Ese script debe ejecutarse SIEMPRE después de
+--    este para que la versión con bloqueo quede vigente; no redefinir aquí.
 
 -- Verificación
 SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH, IS_NULLABLE

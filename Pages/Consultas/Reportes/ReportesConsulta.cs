@@ -27,13 +27,13 @@ namespace SisVentasWeb.Pages.Consultas.Reportes
         {
             var columnas = new[] { "Código", "Artículo", "Categoría", "Ingresado", "Stock actual", "Vendido", "% Vendido" };
             var filas = new List<string[]>();
-            int sumIngresado = 0, sumStock = 0, sumVendido = 0;
+            decimal sumIngresado = 0, sumStock = 0, sumVendido = 0;
             foreach (DataRow row in m.Stock.Rows)
             {
-                var ingresado = Convert.ToInt32(row["Cantidad_Ingreso"]);
-                var stock     = Convert.ToInt32(row["Cantidad_Stock"]);
-                var vendido   = Convert.ToInt32(row["Cantidad_Venta"]);
-                var pct       = ingresado > 0 ? (vendido * 100.0 / ingresado) : 0;
+                var ingresado = Convert.ToDecimal(row["Cantidad_Ingreso"]);
+                var stock     = Convert.ToDecimal(row["Cantidad_Stock"]);
+                var vendido   = Convert.ToDecimal(row["Cantidad_Venta"]);
+                var pct       = ingresado > 0 ? (double)(vendido * 100 / ingresado) : 0;
                 sumIngresado += ingresado;
                 sumStock     += stock;
                 sumVendido   += vendido;
@@ -42,13 +42,13 @@ namespace SisVentasWeb.Pages.Consultas.Reportes
                     row["codigo"].ToString() ?? "",
                     row["nombre"].ToString() ?? "",
                     row["Categoria"].ToString() ?? "",
-                    ingresado.ToString(),
-                    stock.ToString(),
-                    vendido.ToString(),
+                    ingresado.ToString("0.###"),
+                    stock.ToString("0.###"),
+                    vendido.ToString("0.###"),
                     pct.ToString("0") + "%"
                 });
             }
-            var pie = new[] { "", "", "TOTAL:", sumIngresado.ToString(), sumStock.ToString(), sumVendido.ToString(), "" };
+            var pie = new[] { "", "", "TOTAL:", sumIngresado.ToString("0.###"), sumStock.ToString("0.###"), sumVendido.ToString("0.###"), "" };
             return new ReporteData("Reporte de Stock General", columnas, filas, pie);
         }
 
@@ -134,7 +134,7 @@ namespace SisVentasWeb.Pages.Consultas.Reportes
             {
                 rank++;
                 var monto  = Convert.ToDecimal(row["total_monto"]);
-                var unid   = Convert.ToInt32(row["total_unidades"]);
+                var unid   = Convert.ToDecimal(row["total_unidades"]);
                 var pctTop = m.TotalTopMonto > 0 ? (monto * 100m / m.TotalTopMonto) : 0m;
                 var medal  = rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : rank.ToString();
                 filas.Add(new[]
@@ -144,13 +144,13 @@ namespace SisVentasWeb.Pages.Consultas.Reportes
                     row["articulo"].ToString() ?? "",
                     row["categoria"].ToString() ?? "",
                     Moneda(row["precio_venta"]),
-                    unid.ToString(),
+                    unid.ToString("0.###"),
                     row["num_ventas"].ToString() ?? "",
                     Moneda(monto),
                     pctTop.ToString("0.0") + "%"
                 });
             }
-            var pie = new[] { "", "", "", "", "TOTAL:", m.TotalTopUnid.ToString(), "", Moneda(m.TotalTopMonto), "" };
+            var pie = new[] { "", "", "", "", "TOTAL:", m.TotalTopUnid.ToString("0.###"), "", Moneda(m.TotalTopMonto), "" };
             return new ReporteData("Top Artículos Más Vendidos", columnas, filas, pie);
         }
 

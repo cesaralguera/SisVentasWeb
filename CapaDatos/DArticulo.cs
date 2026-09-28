@@ -17,6 +17,7 @@ namespace SisVentasWeb.CapaDatos
         public decimal PrecioVenta   { get; set; } = 0;
         public int     StockMinimo   { get; set; } = 5;
         public bool    Estado        { get; set; } = true;
+        public bool    VendidoPorPeso { get; set; } = false;
         public string TextoBuscar    { get; set; } = "";
 
         public string Insertar(DArticulo a)
@@ -35,6 +36,7 @@ namespace SisVentasWeb.CapaDatos
             cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
             cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
             cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
+            cmd.Parameters.Add(new SqlParameter("@vendido_por_peso", SqlDbType.Bit)         { Value = a.VendidoPorPeso });
             try
             {
                 cmd.ExecuteNonQuery();
@@ -62,6 +64,7 @@ namespace SisVentasWeb.CapaDatos
             cmd.Parameters.Add(new SqlParameter("@precio_venta",   SqlDbType.Decimal)       { Value = a.PrecioVenta,  Precision = 10, Scale = 2 });
             cmd.Parameters.Add(new SqlParameter("@stock_minimo",   SqlDbType.Int)           { Value = a.StockMinimo });
             cmd.Parameters.Add(new SqlParameter("@estado",         SqlDbType.Bit)           { Value = a.Estado });
+            cmd.Parameters.Add(new SqlParameter("@vendido_por_peso", SqlDbType.Bit)         { Value = a.VendidoPorPeso });
             try
             {
                 return cmd.ExecuteNonQuery() == 1 ? "OK" : "No se actualizó el registro";

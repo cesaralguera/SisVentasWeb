@@ -68,7 +68,7 @@ namespace SisVentasWeb.CapaDatos
                     };
                     cmd2.Parameters.Add(new SqlParameter("@idventa",         SqlDbType.Int)    { Value = idventa });
                     cmd2.Parameters.Add(new SqlParameter("@idarticulo",      SqlDbType.Int)    { Value = d.Idarticulo });
-                    cmd2.Parameters.Add(new SqlParameter("@cantidad",        SqlDbType.Int)    { Value = d.Cantidad });
+                    cmd2.Parameters.Add(new SqlParameter("@cantidad",        SqlDbType.Decimal){ Value = d.Cantidad, Precision = 10, Scale = 3 });
                     cmd2.Parameters.Add(new SqlParameter("@precio_unitario", SqlDbType.Decimal){ Value = d.PrecioUnitario, Precision = 10, Scale = 2 });
                     cmd2.ExecuteNonQuery();
                 }
@@ -151,7 +151,7 @@ namespace SisVentasWeb.CapaDatos
         public int     Iddetalle       { get; set; }
         public int     Idventa         { get; set; }
         public int     Idarticulo      { get; set; }
-        public int     Cantidad        { get; set; }
+        public decimal Cantidad        { get; set; }
         public decimal PrecioUnitario  { get; set; }
         public decimal SubtotalLinea   { get; set; }
     }

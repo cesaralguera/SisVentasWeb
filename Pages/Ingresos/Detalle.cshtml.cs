@@ -24,7 +24,7 @@ namespace SisVentasWeb.Pages.Ingresos
 
             foreach (DataRow row in Detalle.Rows)
                 if (row["precio_compra"] != DBNull.Value && row["stock_inicial"] != DBNull.Value)
-                    TotalDetalle += Convert.ToDecimal(row["precio_compra"]) * Convert.ToInt32(row["stock_inicial"]);
+                    TotalDetalle += Convert.ToDecimal(row["precio_compra"]) * Convert.ToDecimal(row["stock_inicial"]);
         }
 
         private static string GetInfoIngreso(int id)

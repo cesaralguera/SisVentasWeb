@@ -26,6 +26,8 @@ GO
 --    de precios de referencia en articulo.
 --    QUOTED_IDENTIFIER ON es obligatorio: actualiza articulo,
 --    que tiene el indice unico filtrado UQ_articulo_codbarra.
+--    SUPERADO por SQL_Venta_Por_Peso.sql (stock_inicial/stock_actual
+--    pasan de INT a DECIMAL para soportar lotes en libras).
 -- =============================================
 IF OBJECT_ID('spinsertar_detalle_ingreso','P') IS NOT NULL DROP PROC spinsertar_detalle_ingreso;
 GO

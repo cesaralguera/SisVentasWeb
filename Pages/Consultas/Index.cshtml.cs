@@ -28,7 +28,7 @@ namespace SisVentasWeb.Pages.Consultas
         public decimal TotalIngresos { get; set; }
         public decimal TotalVentas   { get; set; }
         public decimal TotalTopMonto { get; set; }
-        public int     TotalTopUnid  { get; set; }
+        public decimal TotalTopUnid  { get; set; }
 
         // Precios de articulos (consulta disponible para todos los roles)
         public DataTable Precios     { get; set; } = new();
@@ -89,7 +89,7 @@ namespace SisVentasWeb.Pages.Consultas
             foreach (DataRow r in TopArticulos.Rows)
             {
                 if (r["total_monto"]    != DBNull.Value) TotalTopMonto += Convert.ToDecimal(r["total_monto"]);
-                if (r["total_unidades"] != DBNull.Value) TotalTopUnid  += Convert.ToInt32(r["total_unidades"]);
+                if (r["total_unidades"] != DBNull.Value) TotalTopUnid  += Convert.ToDecimal(r["total_unidades"]);
             }
 
             // Datos solo para Administrador

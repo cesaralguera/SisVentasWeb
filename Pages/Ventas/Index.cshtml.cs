@@ -27,6 +27,12 @@ namespace SisVentasWeb.Pages.Ventas
         public DataTable VentaImpresionHeader  { get; set; } = new();
         public DataTable EmpresaInfo           { get; set; } = new();
         public DataTable NumeracionSar         { get; set; } = new();
+        // Si la venta impresa se generó con la numeración fiscal CAI (true,
+        // imprime "FACTURA") o con la numeración interna (false, "RECIBO").
+        public bool      EsVentaFiscal         { get; set; } = true;
+        // Modo de numeración vigente ahora mismo (independiente de la venta
+        // recién impresa) -- para mostrarlo en la pantalla antes de cobrar.
+        public bool      UsarNumeracionFiscalActual { get; set; } = true;
 
         public void OnGet()
         {
@@ -40,7 +46,13 @@ namespace SisVentasWeb.Pages.Ventas
                 VentaImpresionDetalle = NVenta.MostrarDetalle(vid);
                 VentaImpresionHeader  = NVenta.Mostrar();
                 EmpresaInfo           = new DEmpresa().Obtener();
-                NumeracionSar         = GetNumeracionFactura();
+
+                var vRow = VentaImpresionHeader.Rows.Cast<DataRow>()
+                    .FirstOrDefault(r => Convert.ToInt32(r["idventa"]) == vid);
+                var tipoComprobante = vRow != null && vRow["tipo_comprobante"] != DBNull.Value
+                    ? vRow["tipo_comprobante"].ToString() : "FACTURA";
+                EsVentaFiscal = tipoComprobante != "FACTURA_INTERNA";
+                NumeracionSar = NNumeracion.ObtenerDatosPorTipo(EsVentaFiscal ? "FACTURA" : "FACTURA_INTERNA");
             }
         }
 
@@ -52,6 +64,8 @@ namespace SisVentasWeb.Pages.Ventas
             EmpresaInfo = emp;
             if (emp.Rows.Count > 0 && emp.Rows[0]["isv"] != DBNull.Value)
                 IsvPorcentaje = Convert.ToDecimal(emp.Rows[0]["isv"]);
+            if (emp.Rows.Count > 0 && emp.Rows[0]["usar_numeracion_fiscal"] != DBNull.Value)
+                UsarNumeracionFiscalActual = Convert.ToBoolean(emp.Rows[0]["usar_numeracion_fiscal"]);
 
             try
             {
@@ -198,19 +212,7 @@ namespace SisVentasWeb.Pages.Ventas
             return RedirectToPage();
         }
 
-        private static DataTable GetNumeracionFactura()
-        {
-            var dt = new DataTable();
-            using var con = Conexion.GetConnection();
-            var sql = @"SELECT cai, rango_inicio, rango_fin, fecha_limite_emision,
-                               numero_establecimiento, numero_punto_emision, tipo_documento
-                        FROM numeracion WHERE tipo = 'FACTURA'";
-            new Microsoft.Data.SqlClient.SqlDataAdapter(
-                new Microsoft.Data.SqlClient.SqlCommand(sql, con)).Fill(dt);
-            return dt;
-        }
-
         // Clase interna para deserialización del carrito
-        private record CarritoItem(int Idarticulo, string Nombre, int Cantidad, decimal Precio);
+        private record CarritoItem(int Idarticulo, string Nombre, decimal Cantidad, decimal Precio);
     }
 }

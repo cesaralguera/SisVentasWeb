@@ -97,18 +97,18 @@
         <tbody>
           @foreach (System.Data.DataRow row in Model.Stock.Rows)
           {
-            var ingresado  = Convert.ToInt32(row["Cantidad_Ingreso"]);
-            var stock      = Convert.ToInt32(row["Cantidad_Stock"]);
-            var vendido    = Convert.ToInt32(row["Cantidad_Venta"]);
-            var pct        = ingresado > 0 ? (vendido * 100.0 / ingresado) : 0;
+            var ingresado  = Convert.ToDecimal(row["Cantidad_Ingreso"]);
+            var stock      = Convert.ToDecimal(row["Cantidad_Stock"]);
+            var vendido    = Convert.ToDecimal(row["Cantidad_Venta"]);
+            var pct        = ingresado > 0 ? (double)(vendido * 100 / ingresado) : 0;
             var badgeClass = stock == 0 ? "badge-danger" : stock < 5 ? "badge-warning" : "badge-success";
             <tr>
               <td><span class="badge badge-info">@row["codigo"]</span></td>
               <td><strong>@row["nombre"]</strong></td>
               <td>@row["Categoria"]</td>
-              <td style="text-align:center">@ingresado</td>
-              <td style="text-align:center"><span class="badge @badgeClass">@stock</span></td>
-              <td style="text-align:center">@vendido</td>
+              <td style="text-align:center">@ingresado.ToString("0.###")</td>
+              <td style="text-align:center"><span class="badge @badgeClass">@stock.ToString("0.###")</span></td>
+              <td style="text-align:center">@vendido.ToString("0.###")</td>
               <td>
                 <div style="display:flex;align-items:center;gap:8px;">
                   <div style="flex:1;height:6px;background:var(--borde);border-radius:3px;">
@@ -121,20 +121,20 @@
           }
         </tbody>
         @{
-          int sumIngresado = 0, sumStock = 0, sumVendido = 0;
+          decimal sumIngresado = 0, sumStock = 0, sumVendido = 0;
           foreach (System.Data.DataRow sr in Model.Stock.Rows)
           {
-              sumIngresado += Convert.ToInt32(sr["Cantidad_Ingreso"]);
-              sumStock     += Convert.ToInt32(sr["Cantidad_Stock"]);
-              sumVendido   += Convert.ToInt32(sr["Cantidad_Venta"]);
+              sumIngresado += Convert.ToDecimal(sr["Cantidad_Ingreso"]);
+              sumStock     += Convert.ToDecimal(sr["Cantidad_Stock"]);
+              sumVendido   += Convert.ToDecimal(sr["Cantidad_Venta"]);
           }
         }
         <tfoot>
           <tr style="background:var(--morado-suave)">
             <td colspan="3" style="text-align:right;font-weight:600;color:var(--morado)">TOTAL:</td>
-            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumIngresado</td>
-            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumStock</td>
-            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumVendido</td>
+            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumIngresado.ToString("0.###")</td>
+            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumStock.ToString("0.###")</td>
+            <td style="text-align:center;font-weight:700;color:var(--morado)">@sumVendido.ToString("0.###")</td>
             <td></td>
           </tr>
         </tfoot>
@@ -384,7 +384,7 @@
           {
             rank++;
             var monto  = Convert.ToDecimal(row["total_monto"]);
-            var unid   = Convert.ToInt32(row["total_unidades"]);
+            var unid   = Convert.ToDecimal(row["total_unidades"]);
             var pctTop = Model.TotalTopMonto > 0 ? (monto * 100m / Model.TotalTopMonto) : 0m;
             var medal  = rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : rank.ToString();
             <tr>
@@ -393,7 +393,7 @@
               <td><strong>@row["articulo"]</strong></td>
               <td>@row["categoria"]</td>
               <td style="text-align:right">L @string.Format("{0:N2}", row["precio_venta"])</td>
-              <td style="text-align:center;font-weight:700;color:var(--morado)">@unid</td>
+              <td style="text-align:center;font-weight:700;color:var(--morado)">@unid.ToString("0.###")</td>
               <td style="text-align:center">@row["num_ventas"]</td>
               <td style="text-align:right"><strong>L @string.Format("{0:N2}", monto)</strong></td>
               <td>
@@ -410,7 +410,7 @@
         <tfoot>
           <tr style="background:var(--morado-suave)">
             <td colspan="5" style="text-align:right;font-weight:600;color:var(--morado)">TOTAL:</td>
-            <td style="text-align:center;font-weight:700;color:var(--morado)">@Model.TotalTopUnid</td>
+            <td style="text-align:center;font-weight:700;color:var(--morado)">@Model.TotalTopUnid.ToString("0.###")</td>
             <td></td>
             <td colspan="2" style="text-align:right;font-weight:700;color:var(--morado)">L @string.Format("{0:N2}", Model.TotalTopMonto)</td>
           </tr>
@@ -616,7 +616,7 @@
           <tbody>
             @foreach (System.Data.DataRow row in Model.Precios.Rows)
             {
-              var stock = Convert.ToInt32(row["stock_disponible"]);
+              var stock = Convert.ToDecimal(row["stock_disponible"]);
               var sc    = stock == 0 ? "badge-danger" : stock < 5 ? "badge-warning" : "badge-success";
               <tr>
                 <td>
@@ -639,7 +639,7 @@
                 </td>
                 @if (Model.EsAdmin)
                 {
-                <td style="text-align:center"><span class="badge @sc">@stock</span></td>
+                <td style="text-align:center"><span class="badge @sc">@stock.ToString("0.###")</span></td>
                 }
               </tr>
             }

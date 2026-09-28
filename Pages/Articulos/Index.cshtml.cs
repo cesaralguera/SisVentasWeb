@@ -41,7 +41,7 @@ namespace SisVentasWeb.Pages.Articulos
             TotalArticulos = ArticulosConStock.Rows.Count;
             foreach (DataRow row in ArticulosConStock.Rows)
             {
-                var stock  = row["Cantidad_Stock"] != DBNull.Value ? Convert.ToInt32(row["Cantidad_Stock"]) : 0;
+                var stock  = row["Cantidad_Stock"] != DBNull.Value ? Convert.ToDecimal(row["Cantidad_Stock"]) : 0;
                 var minimo = row["stock_minimo"]   != DBNull.Value ? Convert.ToInt32(row["stock_minimo"])   : 5;
                 if (stock == 0)           SinStock++;
                 else if (stock <= minimo) StockBajo++;
@@ -71,6 +71,7 @@ namespace SisVentasWeb.Pages.Articulos
                     a.precio_venta,
                     a.stock_minimo,
                     a.estado,
+                    a.vendido_por_peso,
                     c.nombre        AS Categoria,
                     p.nombre        AS PRESENTACION,
                     ISNULL(SUM(di.stock_inicial), 0)                            AS Cantidad_Ingreso,
@@ -84,7 +85,7 @@ namespace SisVentasWeb.Pages.Articulos
                 GROUP BY a.idarticulo, a.codigo, a.nombre, a.descripcion,
                          a.idcategoria, a.idpresentacion, a.codbarra,
                          a.precio_compra, a.precio_venta, a.stock_minimo, a.estado,
-                         c.nombre, p.nombre
+                         a.vendido_por_peso, c.nombre, p.nombre
                 ORDER BY a.nombre";
 
             using var cmd = new SqlCommand(sql, con);
@@ -97,7 +98,7 @@ namespace SisVentasWeb.Pages.Articulos
         public IActionResult OnPostGuardar(int Idarticulo, string Nombre,
             string Descripcion, int Idcategoria, int Idpresentacion, string Codbarra,
             decimal PrecioCompra = 0, decimal PrecioVenta = 0,
-            int StockMinimo = 5, bool Estado = true)
+            int StockMinimo = 5, bool Estado = true, bool VendidoPorPeso = false)
         {
             var art = new DArticulo
             {
@@ -110,7 +111,8 @@ namespace SisVentasWeb.Pages.Articulos
                 PrecioCompra   = PrecioCompra < 0 ? 0 : PrecioCompra,
                 PrecioVenta    = PrecioVenta  < 0 ? 0 : PrecioVenta,
                 StockMinimo    = StockMinimo  < 0 ? 0 : StockMinimo,
-                Estado         = Estado
+                Estado         = Estado,
+                VendidoPorPeso = VendidoPorPeso
             };
             var rpta = Idarticulo == 0 ? NArticulo.Insertar(art) : NArticulo.Editar(art);
             TempData["Mensaje"] = rpta == "OK"

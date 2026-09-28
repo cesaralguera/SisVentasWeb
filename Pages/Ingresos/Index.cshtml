@@ -21,7 +21,7 @@
   </div>
   <div class="metric-card">
     <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-box-seam"></i></div>
-    <div><div class="metric-num">@Model.TotalUnidades</div><div class="metric-lbl">Unidades ingresadas</div></div>
+    <div><div class="metric-num">@Model.TotalUnidades.ToString("0.###")</div><div class="metric-lbl">Unidades ingresadas</div></div>
   </div>
 </div>
 
@@ -132,7 +132,8 @@
         </div>
         <div class="form-group">
           <label class="form-label">ISV en factura del proveedor (%)</label>
-          <input class="form-control" type="number" name="Igv" step="0.01" value="15.00" required
+          <input class="form-control" type="text" inputmode="decimal" name="Igv" value="15.00" required
+                 oninput="soloDecimal(this)"
                  title="Porcentaje de ISV que aparece en la factura de compra del proveedor. Use 0 si la factura no incluye ISV."/>
         </div>
       </div>
@@ -158,12 +159,15 @@
               <option value="">— Seleccione un artículo —</option>
               @foreach (System.Data.DataRow a in Model.Articulos.Rows)
               {
+                var porPesoIng = a["vendido_por_peso"] != DBNull.Value && Convert.ToBoolean(a["vendido_por_peso"]);
+                var stockIng   = a["Cantidad_Stock"] != DBNull.Value ? Convert.ToDecimal(a["Cantidad_Stock"]) : 0m;
                 <option value="@a["idarticulo"]"
                   data-nombre="@a["nombre"]"
-                  data-stock="@a["Cantidad_Stock"]"
+                  data-stock="@stockIng"
+                  data-porpeso="@(porPesoIng ? "1" : "0")"
                   data-pcompra="@a["precio_compra"]"
                   data-pventa="@a["precio_venta"]">
-                  @a["nombre"] — Stock: @a["Cantidad_Stock"]
+                  @a["nombre"] — Stock: @stockIng.ToString("0.###")@(porPesoIng ? " lb" : "")
                 </option>
               }
             </select>
@@ -172,17 +176,17 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Precio compra L</label>
-            <input class="form-control" type="number" id="fPrecioCompraIng" step="0.01" min="0.01"/>
+            <input class="form-control" type="text" inputmode="decimal" id="fPrecioCompraIng" oninput="soloDecimal(this)"/>
           </div>
           <div class="form-group">
             <label class="form-label">Precio venta L</label>
-            <input class="form-control" type="number" id="fPrecioVentaIng" step="0.01" min="0.01"/>
+            <input class="form-control" type="text" inputmode="decimal" id="fPrecioVentaIng" oninput="soloDecimal(this)"/>
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Cantidad</label>
-            <input class="form-control" type="number" id="fCantidadIng" min="1" value="1"/>
+            <label class="form-label" id="lblCantidadIng">Cantidad</label>
+            <input class="form-control" type="text" inputmode="decimal" id="fCantidadIng" value="1" oninput="soloDecimal(this)"/>
           </div>
           <div class="form-group">
             <label class="form-label">F. producción</label>
@@ -228,6 +232,19 @@ var carritoIngreso = []; // [{ Idarticulo, Nombre, PrecioCompra, PrecioVenta, Ca
 
 function cerrarModalNuevo() {
   document.getElementById('modalNuevo').classList.remove('show');
+  document.getElementById('formIngresoCompleto').reset();
+  carritoIngreso = [];
+  renderCarritoIngreso();
+}
+
+// Fuerza punto decimal en campos numericos (type=text), sin importar
+// el idioma del navegador (los <input type=number> usan coma segun
+// el idioma del navegador y no dejan escribir punto en ese caso).
+function soloDecimal(el) {
+  var v = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+  var partes = v.split('.');
+  if (partes.length > 2) v = partes[0] + '.' + partes.slice(1).join('');
+  el.value = v;
 }
 
 function cargarPrecioIng(sel) {
@@ -237,6 +254,10 @@ function cargarPrecioIng(sel) {
   const pventa  = parseFloat(opt.dataset.pventa)  || 0;
   if (pcompra > 0) document.getElementById('fPrecioCompraIng').value = pcompra.toFixed(2);
   if (pventa  > 0) document.getElementById('fPrecioVentaIng').value  = pventa.toFixed(2);
+
+  // Articulos vendidos por peso reciben cantidad en libras (decimal)
+  const porPeso = opt.dataset.porpeso === '1';
+  document.getElementById('lblCantidadIng').textContent = porPeso ? 'Cantidad (lb)' : 'Cantidad';
 }
 
 function agregarAlCarritoIngreso() {
@@ -246,7 +267,7 @@ function agregarAlCarritoIngreso() {
 
   const precioCompra = parseFloat(document.getElementById('fPrecioCompraIng').value);
   const precioVenta  = parseFloat(document.getElementById('fPrecioVentaIng').value);
-  const cantidad     = parseInt(document.getElementById('fCantidadIng').value);
+  const cantidad     = parseFloat(document.getElementById('fCantidadIng').value);
   const fProduccion  = document.getElementById('fProduccionIng').value;
   const fVencimiento = document.getElementById('fVencimientoIng').value;
 
@@ -292,7 +313,7 @@ function renderCarritoIngreso() {
       '<td>' + item.Nombre + '</td>' +
       '<td>L ' + item.PrecioCompra.toFixed(2) + '</td>' +
       '<td>L ' + item.PrecioVenta.toFixed(2) + '</td>' +
-      '<td>' + item.Cantidad + '</td>' +
+      '<td>' + item.Cantidad.toFixed(3).replace(/\.?0+$/, '') + '</td>' +
       '<td><strong>L ' + subtotal.toFixed(2) + '</strong></td>' +
       '<td><button type="button" class="btn-danger btn-sm" onclick="quitarDelCarritoIngreso(' + idx + ')"><i class="bi bi-trash"></i></button></td>' +
       '</tr>';

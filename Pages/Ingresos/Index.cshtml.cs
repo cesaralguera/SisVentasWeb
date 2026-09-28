@@ -16,7 +16,7 @@ namespace SisVentasWeb.Pages.Ingresos
         public DataTable Proveedores   { get; set; } = new();
         public DataTable Articulos     { get; set; } = new();
         public decimal   TotalGeneral  { get; set; }
-        public int       TotalUnidades { get; set; }
+        public decimal   TotalUnidades { get; set; }
 
         public void OnGet()
         {
@@ -28,11 +28,13 @@ namespace SisVentasWeb.Pages.Ingresos
                 if (row["Total"] != DBNull.Value)
                     TotalGeneral += Convert.ToDecimal(row["Total"]);
 
-            // Total unidades ingresadas
+            // Total unidades ingresadas (mezcla unidades enteras y libras
+            // de artículos por peso, mismo criterio ya usado antes de
+            // este cambio -- suma bruta, sin distinguir unidad).
             using var con = Conexion.GetConnection();
             using var cmd = new SqlCommand("SELECT ISNULL(SUM(stock_inicial),0) FROM detalle_ingreso", con);
             con.Open();
-            TotalUnidades = (int)(cmd.ExecuteScalar() ?? 0);
+            TotalUnidades = Convert.ToDecimal(cmd.ExecuteScalar() ?? 0);
         }
 
         // Artículos con su stock actual para el selector del carrito
@@ -41,13 +43,13 @@ namespace SisVentasWeb.Pages.Ingresos
             var dt = new DataTable();
             using var con = Conexion.GetConnection();
             var sql = @"
-                SELECT a.idarticulo, a.nombre,
+                SELECT a.idarticulo, a.nombre, a.vendido_por_peso,
                     ISNULL(a.precio_compra, 0) AS precio_compra,
                     ISNULL(a.precio_venta,  0) AS precio_venta,
                     ISNULL(SUM(di.stock_actual), 0) AS Cantidad_Stock
                 FROM articulo a
                 LEFT JOIN detalle_ingreso di ON a.idarticulo = di.idarticulo
-                GROUP BY a.idarticulo, a.nombre, a.precio_compra, a.precio_venta
+                GROUP BY a.idarticulo, a.nombre, a.vendido_por_peso, a.precio_compra, a.precio_venta
                 ORDER BY a.nombre";
             new SqlDataAdapter(new SqlCommand(sql, con)).Fill(dt);
             return dt;
@@ -138,6 +140,6 @@ namespace SisVentasWeb.Pages.Ingresos
 
         // Clase interna para deserialización del carrito
         private record CarritoItem(int Idarticulo, string Nombre, decimal PrecioCompra, decimal PrecioVenta,
-            int Cantidad, DateTime FechaProduccion, DateTime FechaVencimiento);
+            decimal Cantidad, DateTime FechaProduccion, DateTime FechaVencimiento);
     }
 }

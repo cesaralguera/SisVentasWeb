@@ -69,7 +69,13 @@ BEGIN
     LEFT JOIN detalle_ingreso di ON di.idingreso   = i.idingreso
     GROUP BY i.idingreso, p.razon_social, t.nombre, t.apellidos,
              i.fecha, i.tipo_comprobante, i.serie, i.correlativo, i.igv, i.estado
-    ORDER BY i.fecha DESC;
+    -- i.fecha es la fecha de la factura del proveedor (elegida por el
+    -- usuario en un <input type="date">, no un timestamp del sistema),
+    -- así que es normal que varios ingresos compartan la misma fecha.
+    -- Se agrega idingreso DESC como desempate para que el orden sea
+    -- siempre determinístico (el más reciente ingresado primero),
+    -- mismo patrón ya usado por el Dashboard para "últimas ventas".
+    ORDER BY i.fecha DESC, i.idingreso DESC;
 END
 GO
 

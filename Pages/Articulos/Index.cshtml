@@ -103,9 +103,10 @@
       <tbody>
         @foreach (System.Data.DataRow row in Model.ArticulosConStock.Rows)
         {
-          var stockActual  = row["Cantidad_Stock"]  != DBNull.Value ? Convert.ToInt32(row["Cantidad_Stock"])  : 0;
-          var stockIngreso = row["Cantidad_Ingreso"] != DBNull.Value ? Convert.ToInt32(row["Cantidad_Ingreso"]) : 0;
-          var stockVenta   = row["Cantidad_Venta"]   != DBNull.Value ? Convert.ToInt32(row["Cantidad_Venta"])   : 0;
+          var vendidoPorPeso = row["vendido_por_peso"] != DBNull.Value && Convert.ToBoolean(row["vendido_por_peso"]);
+          var stockActual  = row["Cantidad_Stock"]  != DBNull.Value ? Convert.ToDecimal(row["Cantidad_Stock"])  : 0m;
+          var stockIngreso = row["Cantidad_Ingreso"] != DBNull.Value ? Convert.ToDecimal(row["Cantidad_Ingreso"]) : 0m;
+          var stockVenta   = row["Cantidad_Venta"]   != DBNull.Value ? Convert.ToDecimal(row["Cantidad_Venta"])   : 0m;
           var precioCompra = row["precio_compra"] != DBNull.Value ? Convert.ToDecimal(row["precio_compra"]) : 0m;
           var precioVenta  = row["precio_venta"]  != DBNull.Value ? Convert.ToDecimal(row["precio_venta"])  : 0m;
           var stockMinimo  = row["stock_minimo"]  != DBNull.Value ? Convert.ToInt32(row["stock_minimo"])    : 5;
@@ -117,19 +118,22 @@
           var pcompraSt    = precioCompra.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
           var pventaSt     = precioVenta.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
           var descArt      = row["descripcion"] != DBNull.Value ? row["descripcion"].ToString()! : "";
+          var unidadTxt    = vendidoPorPeso ? " lb" : "";
           <tr data-stock="@stockTag" data-estado="@estadoTag" style="@(estado ? "" : "opacity:0.55")">
             <td><span class="badge badge-info" style="font-family:monospace">@row["codigo"]</span></td>
             <td><strong>@row["nombre"]</strong>
+              @if (vendidoPorPeso)
+              { <span class="badge badge-warning" style="font-size:9px;margin-left:4px" title="Se vende por peso">LB</span> }
               @if (!string.IsNullOrEmpty(descArt))
               { <br/><small style="color:var(--texto-sec);font-size:11px">@descArt</small> }
             </td>
             <td>@row["Categoria"]</td>
             <td>@row["PRESENTACION"]</td>
-            <td style="font-weight:600">@(precioVenta > 0 ? "L. " + precioVenta.ToString("N2") : "-")</td>
-            <td><span class="badge @badgeStock">@stockActual</span></td>
-            <td style="color:var(--texto-sec);font-size:12px">@stockMinimo</td>
-            <td style="color:var(--texto-sec)">@stockIngreso</td>
-            <td style="color:var(--texto-sec)">@stockVenta</td>
+            <td style="font-weight:600">@(precioVenta > 0 ? "L. " + precioVenta.ToString("N2") + (vendidoPorPeso ? " / lb" : "") : "-")</td>
+            <td><span class="badge @badgeStock">@stockActual.ToString("0.###")@unidadTxt</span></td>
+            <td style="color:var(--texto-sec);font-size:12px">@stockMinimo@unidadTxt</td>
+            <td style="color:var(--texto-sec)">@stockIngreso.ToString("0.###")@unidadTxt</td>
+            <td style="color:var(--texto-sec)">@stockVenta.ToString("0.###")@unidadTxt</td>
             <td><span class="badge @badgeEstado">@(estado ? "Activo" : "Inactivo")</span></td>
             <td style="white-space:nowrap">
               <button class="btn-secondary btn-sm"
@@ -143,6 +147,7 @@
                 data-pventa="@pventaSt"
                 data-stockmin="@stockMinimo"
                 data-estado="@(estado ? "1" : "0")"
+                data-porpeso="@(vendidoPorPeso ? "1" : "0")"
                 onclick="editarBtn(this)" title="Editar">
                 <i class="bi bi-pencil"></i>
               </button>
@@ -278,6 +283,19 @@
           <input type="hidden" name="Estado" value="false"/>
         </div>
       </div>
+      <div class="form-group" style="border:1px solid #E5E7EB;border-radius:10px;padding:12px 16px;margin-bottom:14px;background:#FAFAFA">
+        <div style="display:flex;align-items:center;gap:10px">
+          <label class="toggle-switch">
+            <input type="checkbox" name="VendidoPorPeso" id="fVendidoPorPeso" value="true"/>
+            <span class="toggle-slider"></span>
+          </label>
+          <span id="fVendidoPorPesoLabel" style="font-size:14px;font-weight:600">Se vende por unidad</span>
+          <input type="hidden" name="VendidoPorPeso" value="false"/>
+        </div>
+        <small style="color:var(--texto-sec);font-size:11px;display:block;margin-top:4px">
+          Actívalo para productos como verduras o carnes que se venden por libras (cantidad decimal en el carrito de Ventas e Ingresos).
+        </small>
+      </div>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
         <button type="submit" class="btn-primary"><i class="bi bi-floppy"></i> Guardar</button>
@@ -309,6 +327,7 @@ function abrirModal(esEdicion) {
     document.getElementById('infoGanancia').style.display = 'none';
     document.getElementById('fStockMinimo').value        = '5';
     setToggle(true);
+    setTogglePorPeso(false);
   }
   document.getElementById('modalArticulo').classList.add('show');
 }
@@ -330,6 +349,7 @@ function editarBtn(btn) {
   document.getElementById('fStockMinimo').value         = d.stockmin;
   recalcularMargen();
   setToggle(d.estado === '1');
+  setTogglePorPeso(d.porpeso === '1');
   abrirModal(true);
 }
 
@@ -349,6 +369,14 @@ function setToggle(activo) {
   lbl.style.color = activo ? 'var(--color-success,#065F46)' : 'var(--color-danger,#991B1B)';
 }
 document.getElementById('fEstado').addEventListener('change', function() { setToggle(this.checked); });
+
+function setTogglePorPeso(activo) {
+  var chk = document.getElementById('fVendidoPorPeso');
+  var lbl = document.getElementById('fVendidoPorPesoLabel');
+  chk.checked     = activo;
+  lbl.textContent = activo ? 'Se vende por peso (libras)' : 'Se vende por unidad';
+}
+document.getElementById('fVendidoPorPeso').addEventListener('change', function() { setTogglePorPeso(this.checked); });
 
 // ---- Cálculo de precios ----
 function mostrarGanancia(compra, venta) {

@@ -64,15 +64,15 @@
             @{ decimal total = 0; }
             @foreach (System.Data.DataRow row in Model.Detalle.Rows)
             {
-              var subtotal = (row["precio_compra"] != DBNull.Value ? Convert.ToDecimal(row["precio_compra"]) : 0m)
-                           * (row["stock_inicial"] != DBNull.Value ? Convert.ToInt32(row["stock_inicial"]) : 0);
+              var stockInicial = row["stock_inicial"] != DBNull.Value ? Convert.ToDecimal(row["stock_inicial"]) : 0m;
+              var subtotal = (row["precio_compra"] != DBNull.Value ? Convert.ToDecimal(row["precio_compra"]) : 0m) * stockInicial;
               total += subtotal;
-              var stockAct = row.Table.Columns.Contains("stock_actual") && row["stock_actual"] != DBNull.Value ? Convert.ToInt32(row["stock_actual"]) : Convert.ToInt32(row["stock_inicial"]);
+              var stockAct = row.Table.Columns.Contains("stock_actual") && row["stock_actual"] != DBNull.Value ? Convert.ToDecimal(row["stock_actual"]) : stockInicial;
               <tr>
                 <td><strong>@row["Articulo"]</strong></td>
                 <td>L @string.Format("{0:N2}", row["precio_compra"])</td>
                 <td style="color:var(--verde,#198754);font-weight:600">L @string.Format("{0:N2}", row["precio_venta"])</td>
-                <td><span class="badge badge-info" style="font-size:14px">@row["stock_inicial"]</span></td>
+                <td><span class="badge badge-info" style="font-size:14px">@stockInicial.ToString("0.###")</span></td>
                 <td><strong>L @string.Format("{0:N2}", subtotal)</strong></td>
                 <td style="font-size:12px;color:var(--texto-sec)">
                   @(row["fecha_vencimiento"] != DBNull.Value
@@ -80,7 +80,7 @@
                 </td>
                 <td>
                   <span class="badge @(stockAct > 0 ? "badge-success" : "badge-danger")">
-                    <i class="bi bi-box-seam"></i> @stockAct disponibles
+                    <i class="bi bi-box-seam"></i> @stockAct.ToString("0.###") disponibles
                   </span>
                 </td>
               </tr>

@@ -112,13 +112,14 @@
         <tbody>
           @foreach (System.Data.DataRow row in Model.Stock.Rows)
           {
-            var st = Convert.ToInt32(row["Cantidad_Stock"]);
+            var st = Convert.ToDecimal(row["Cantidad_Stock"]);
             var sc = st == 0 ? "badge-danger" : st < 5 ? "badge-warning" : "badge-success";
+            var ventaDash = Convert.ToDecimal(row["Cantidad_Venta"]);
             <tr>
               <td>@row["nombre"]</td>
               <td><span class="badge badge-info">@row["Categoria"]</span></td>
-              <td><span class="badge @sc">@st</span></td>
-              <td style="color:var(--texto-sec)">@row["Cantidad_Venta"]</td>
+              <td><span class="badge @sc">@st.ToString("0.###")</span></td>
+              <td style="color:var(--texto-sec)">@ventaDash.ToString("0.###")</td>
             </tr>
           }
         </tbody>

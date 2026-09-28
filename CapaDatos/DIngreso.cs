@@ -49,8 +49,8 @@ namespace SisVentasWeb.CapaDatos
                     cmd2.Parameters.Add(new SqlParameter("@idarticulo",        SqlDbType.Int)   { Value = d.Idarticulo });
                     cmd2.Parameters.Add(new SqlParameter("@precio_compra",     SqlDbType.Money) { Value = d.PrecioCompra });
                     cmd2.Parameters.Add(new SqlParameter("@precio_venta",      SqlDbType.Money) { Value = d.PrecioVenta });
-                    cmd2.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Int)   { Value = d.StockInicial });
-                    cmd2.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Int)   { Value = d.StockActual });
+                    cmd2.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Decimal) { Value = d.StockInicial, Precision = 10, Scale = 3 });
+                    cmd2.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Decimal) { Value = d.StockActual,  Precision = 10, Scale = 3 });
                     cmd2.Parameters.Add(new SqlParameter("@fecha_produccion",  SqlDbType.Date)  { Value = d.FechaProduccion });
                     cmd2.Parameters.Add(new SqlParameter("@fecha_vencimiento", SqlDbType.Date)  { Value = d.FechaVencimiento });
                     cmd2.ExecuteNonQuery();
@@ -112,8 +112,8 @@ namespace SisVentasWeb.CapaDatos
         public int      Idarticulo        { get; set; }
         public decimal  PrecioCompra      { get; set; }
         public decimal  PrecioVenta       { get; set; }
-        public int      StockInicial      { get; set; }
-        public int      StockActual       { get; set; }
+        public decimal  StockInicial      { get; set; }
+        public decimal  StockActual       { get; set; }
         public DateTime FechaProduccion   { get; set; }
         public DateTime FechaVencimiento  { get; set; }
     }
