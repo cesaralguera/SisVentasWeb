@@ -10,4 +10,14 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.0" />
     <PackageReference Include="QuestPDF" Version="2026.7.0" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- publish/ y publish_paquete/ viven dentro de esta misma carpeta de proyecto
+         (carpetas de salida de "dotnet publish", no código fuente). Sin esta
+         exclusión, el SDK las incluye como Content y cada "dotnet publish" se
+         copia a sí mismo dentro de su propio destino, generando anidamiento
+         recursivo (publish dentro de publish_paquete dentro de publish...)
+         y arriesgando que quede sirviendo una copia vieja por confusión de rutas. -->
+    <Content Remove="publish/**" />
+    <Content Remove="publish_paquete/**" />
+  </ItemGroup>
 </Project>

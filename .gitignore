@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Paquete de despliegue armado a mano (guia de instalacion + respaldo .bak de
+# la base real). No va al repositorio: el .bak contiene datos reales del
+# negocio (clientes, ventas) y pesa varios MB. Ver Ejecutar_SIIF.bat + publish/
+# para la via normal de ejecucion.
+publish_paquete/
