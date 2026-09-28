@@ -15,6 +15,46 @@ namespace SisVentasWeb.CapaDatos
         public decimal  Igv              { get; set; }
         public string   Estado           { get; set; } = "";
 
+        // Inserta la cabecera del ingreso dentro de una transaccion ya abierta
+        // y devuelve el idingreso generado. Lo usan InsertarCompleto (flujo
+        // normal del modulo Ingresos) y DImportacionInventario (carga masiva),
+        // para que la lista de parametros de spinsertar_ingreso viva en un
+        // solo lugar en vez de estar copiada en dos archivos.
+        internal static int InsertarCabecera(DIngreso i, SqlConnection con, SqlTransaction tx)
+        {
+            using var cmd = new SqlCommand("spinsertar_ingreso", con, tx) { CommandType = CommandType.StoredProcedure, CommandTimeout = 120 };
+            var outId = new SqlParameter("@idingreso", SqlDbType.Int) { Direction = ParameterDirection.Output };
+            cmd.Parameters.Add(outId);
+            cmd.Parameters.Add(new SqlParameter("@idtrabajador",     SqlDbType.Int)          { Value = i.Idtrabajador });
+            cmd.Parameters.Add(new SqlParameter("@idproveedor",      SqlDbType.Int)          { Value = i.Idproveedor });
+            cmd.Parameters.Add(new SqlParameter("@fecha",            SqlDbType.Date)         { Value = i.Fecha });
+            cmd.Parameters.Add(new SqlParameter("@tipo_comprobante", SqlDbType.VarChar, 20)  { Value = i.TipoComprobante });
+            cmd.Parameters.Add(new SqlParameter("@serie",            SqlDbType.VarChar, 4)   { Value = i.Serie });
+            cmd.Parameters.Add(new SqlParameter("@correlativo",      SqlDbType.VarChar, 7)   { Value = i.Correlativo });
+            cmd.Parameters.Add(new SqlParameter("@igv",              SqlDbType.Decimal)      { Value = i.Igv, Precision = 4, Scale = 2 });
+            cmd.Parameters.Add(new SqlParameter("@estado",           SqlDbType.VarChar, 7)   { Value = i.Estado });
+            cmd.ExecuteNonQuery();
+            return Convert.ToInt32(outId.Value);
+        }
+
+        // Inserta una linea de detalle dentro de una transaccion ya abierta.
+        // Mismo motivo que InsertarCabecera: un solo lugar para los 9
+        // parametros de spinsertar_detalle_ingreso.
+        internal static void InsertarDetalle(DDetalleIngreso d, int idingreso, SqlConnection con, SqlTransaction tx)
+        {
+            using var cmd = new SqlCommand("spinsertar_detalle_ingreso", con, tx) { CommandType = CommandType.StoredProcedure, CommandTimeout = 120 };
+            cmd.Parameters.Add(new SqlParameter("@iddetalle_ingreso", SqlDbType.Int)   { Direction = ParameterDirection.Output });
+            cmd.Parameters.Add(new SqlParameter("@idingreso",         SqlDbType.Int)   { Value = idingreso });
+            cmd.Parameters.Add(new SqlParameter("@idarticulo",        SqlDbType.Int)   { Value = d.Idarticulo });
+            cmd.Parameters.Add(new SqlParameter("@precio_compra",     SqlDbType.Money) { Value = d.PrecioCompra });
+            cmd.Parameters.Add(new SqlParameter("@precio_venta",      SqlDbType.Money) { Value = d.PrecioVenta });
+            cmd.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Decimal) { Value = d.StockInicial, Precision = 10, Scale = 3 });
+            cmd.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Decimal) { Value = d.StockActual,  Precision = 10, Scale = 3 });
+            cmd.Parameters.Add(new SqlParameter("@fecha_produccion",  SqlDbType.Date)  { Value = d.FechaProduccion });
+            cmd.Parameters.Add(new SqlParameter("@fecha_vencimiento", SqlDbType.Date)  { Value = d.FechaVencimiento });
+            cmd.ExecuteNonQuery();
+        }
+
         // Inserta cabecera + lista de detalles en una sola transaccion.
         // Devuelve el idingreso, o lanza excepcion (con rollback) si algo falla.
         public int InsertarCompleto(DIngreso i, List<DDetalleIngreso> detalles)
@@ -24,37 +64,10 @@ namespace SisVentasWeb.CapaDatos
             using var tx = con.BeginTransaction();
             try
             {
-                // 1. Cabecera
-                using var cmd = new SqlCommand("spinsertar_ingreso", con, tx) { CommandType = CommandType.StoredProcedure };
-                var outId = new SqlParameter("@idingreso", SqlDbType.Int) { Direction = ParameterDirection.Output };
-                cmd.Parameters.Add(outId);
-                cmd.Parameters.Add(new SqlParameter("@idtrabajador",     SqlDbType.Int)          { Value = i.Idtrabajador });
-                cmd.Parameters.Add(new SqlParameter("@idproveedor",      SqlDbType.Int)          { Value = i.Idproveedor });
-                cmd.Parameters.Add(new SqlParameter("@fecha",            SqlDbType.Date)         { Value = i.Fecha });
-                cmd.Parameters.Add(new SqlParameter("@tipo_comprobante", SqlDbType.VarChar, 20)  { Value = i.TipoComprobante });
-                cmd.Parameters.Add(new SqlParameter("@serie",            SqlDbType.VarChar, 4)   { Value = i.Serie });
-                cmd.Parameters.Add(new SqlParameter("@correlativo",      SqlDbType.VarChar, 7)   { Value = i.Correlativo });
-                cmd.Parameters.Add(new SqlParameter("@igv",              SqlDbType.Decimal)      { Value = i.Igv, Precision = 4, Scale = 2 });
-                cmd.Parameters.Add(new SqlParameter("@estado",           SqlDbType.VarChar, 7)   { Value = i.Estado });
-                cmd.ExecuteNonQuery();
+                var idingreso = InsertarCabecera(i, con, tx);
 
-                var idingreso = Convert.ToInt32(outId.Value);
-
-                // 2. Detalles
                 foreach (var d in detalles)
-                {
-                    using var cmd2 = new SqlCommand("spinsertar_detalle_ingreso", con, tx) { CommandType = CommandType.StoredProcedure };
-                    cmd2.Parameters.Add(new SqlParameter("@iddetalle_ingreso", SqlDbType.Int)   { Direction = ParameterDirection.Output });
-                    cmd2.Parameters.Add(new SqlParameter("@idingreso",         SqlDbType.Int)   { Value = idingreso });
-                    cmd2.Parameters.Add(new SqlParameter("@idarticulo",        SqlDbType.Int)   { Value = d.Idarticulo });
-                    cmd2.Parameters.Add(new SqlParameter("@precio_compra",     SqlDbType.Money) { Value = d.PrecioCompra });
-                    cmd2.Parameters.Add(new SqlParameter("@precio_venta",      SqlDbType.Money) { Value = d.PrecioVenta });
-                    cmd2.Parameters.Add(new SqlParameter("@stock_inicial",     SqlDbType.Decimal) { Value = d.StockInicial, Precision = 10, Scale = 3 });
-                    cmd2.Parameters.Add(new SqlParameter("@stock_actual",      SqlDbType.Decimal) { Value = d.StockActual,  Precision = 10, Scale = 3 });
-                    cmd2.Parameters.Add(new SqlParameter("@fecha_produccion",  SqlDbType.Date)  { Value = d.FechaProduccion });
-                    cmd2.Parameters.Add(new SqlParameter("@fecha_vencimiento", SqlDbType.Date)  { Value = d.FechaVencimiento });
-                    cmd2.ExecuteNonQuery();
-                }
+                    InsertarDetalle(d, idingreso, con, tx);
 
                 tx.Commit();
                 return idingreso;

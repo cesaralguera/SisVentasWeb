@@ -1,0 +1,230 @@
+@page "/Importacion"
+@using System.Globalization
+@model SisVentasWeb.Pages.Importacion.IndexModel
+@{ Layout = "_Layout"; ViewData["Title"] = "Carga masiva de inventario"; ViewData["Active"] = "Importacion"; }
+
+@if (TempData["Mensaje"] != null)
+{
+  <div class="alert @(TempData["EsError"] as bool? == true ? "alert-danger" : "alert-success")">
+    @TempData["Mensaje"]
+  </div>
+}
+
+@if (Model.ErroresGlobales.Count > 0)
+{
+  <div class="alert alert-danger">
+    <strong>No se importó nada.</strong>
+    <ul style="margin:8px 0 0 18px;padding:0">
+      @foreach (var e in Model.ErroresGlobales) { <li>@e</li> }
+    </ul>
+  </div>
+}
+
+<!-- Info del flujo -->
+<div style="background:var(--morado-suave);border:1px solid var(--borde);border-radius:10px;
+     padding:12px 16px;margin-bottom:20px;display:flex;align-items:flex-start;gap:10px;font-size:13px;color:var(--morado-texto)">
+  <i class="bi bi-info-circle" style="font-size:16px;color:var(--morado);margin-top:1px"></i>
+  <span>
+    Da de alta los artículos <strong>y</strong> carga sus existencias iniciales en un solo ingreso de apertura,
+    listo para vender. Es solo para artículos nuevos: si uno ya existe, esa fila se rechaza.
+    Si una sola fila tiene error, no se importa ninguna.
+    <br />
+    <strong>Antes de importar:</strong> hazlo cuando nadie esté facturando, y genera un respaldo desde
+    <a href="/Mantenimiento" style="color:var(--morado);text-decoration:underline">Mantenimiento</a> —
+    una importación no se puede deshacer una vez que los artículos tengan ventas.
+  </span>
+</div>
+
+<!-- ══ PASO 1: configurar y subir ══════════════════════════════════════ -->
+<div class="card" style="margin-bottom:20px">
+  <div class="card-header-bar">
+    <span class="card-title"><span class="badge badge-info">Paso 1</span> &nbsp;Subir el archivo</span>
+    <a class="btn-secondary" href="/Importacion?handler=DescargarPlantilla">
+      <i class="bi bi-download"></i> Descargar plantilla
+    </a>
+  </div>
+
+  <form method="post" asp-page-handler="Analizar" enctype="multipart/form-data" style="padding:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+      <div>
+        <label class="form-label">Proveedor del ingreso de apertura <span style="color:#991B1B">*</span></label>
+        <select class="form-control" asp-for="IdProveedor" required>
+          <option value="">Seleccione...</option>
+          @foreach (var p in Model.Proveedores)
+          {
+            <option value="@p.Id" selected="@(p.Id == Model.IdProveedor)">@p.Nombre</option>
+          }
+        </select>
+        <small style="color:var(--texto-sec)">
+          Si la mercadería ya estaba en tienda y no sabes de quién vino, usa <strong>INVENTARIO INICIAL</strong>.
+        </small>
+      </div>
+
+      <div>
+        <label class="form-label">Fecha del levantamiento <span style="color:#991B1B">*</span></label>
+        <input class="form-control" type="date" asp-for="Fecha" required />
+        <small style="color:var(--texto-sec)">Es la fecha que quedará en el ingreso de apertura.</small>
+      </div>
+
+      <div>
+        <label class="form-label">Archivo de inventario (.xlsx) <span style="color:#991B1B">*</span></label>
+        <input class="form-control" type="file" name="archivo" accept=".xlsx" required />
+        <small style="color:var(--texto-sec)">
+          Máximo @LectorExcelInventario.MaxFilas filas y @(LectorExcelInventario.MaxBytes / 1024 / 1024) MB.
+        </small>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+      <button type="submit" class="btn-primary">
+        <i class="bi bi-search"></i> Analizar archivo
+      </button>
+      <span style="font-size:13px;color:var(--texto-sec)">
+        Solo revisa el archivo. Todavía no se guarda nada.
+      </span>
+    </div>
+  </form>
+</div>
+
+<!-- ══ PASO 2: vista previa validada ═══════════════════════════════════ -->
+@if (Model.HayVistaPrevia && Model.Resumen != null)
+{
+  var r = Model.Resumen;
+
+  <div class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+    <div class="metric-card">
+      <div class="metric-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+      <div><div class="metric-num">@r.Leidas</div><div class="metric-lbl">Filas leídas</div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon" style="background:#D1FAE5;color:#065F46"><i class="bi bi-check2-circle"></i></div>
+      <div><div class="metric-num">@r.Listas</div><div class="metric-lbl">Listas para importar</div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon" style="background:#FEE2E2;color:#991B1B"><i class="bi bi-x-octagon"></i></div>
+      <div><div class="metric-num">@r.ConError</div><div class="metric-lbl">Con error</div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon" style="background:#FEF3C7;color:#92400E"><i class="bi bi-exclamation-triangle"></i></div>
+      <div><div class="metric-num">@r.ConAdvertencia</div><div class="metric-lbl">Con advertencia</div></div>
+    </div>
+  </div>
+
+  @if (r.ConError > 0)
+  {
+    <div class="alert alert-danger">
+      <strong>No se importó nada.</strong>
+      Hay @r.ConError @(r.ConError == 1 ? "fila" : "filas") con error. Corrige el archivo y vuelve a subirlo.
+    </div>
+  }
+  else if (r.ConAdvertencia > 0)
+  {
+    <div class="alert alert-success">
+      Todo listo para importar. Hay @r.ConAdvertencia @(r.ConAdvertencia == 1 ? "fila" : "filas")
+      con advertencias: revísalas, pero no impiden la carga.
+    </div>
+  }
+
+  @if (Model.ColumnasIgnoradas.Count > 0)
+  {
+    <div style="font-size:13px;color:var(--texto-sec);margin-bottom:14px">
+      <i class="bi bi-info-circle"></i>
+      Columnas del archivo que no se reconocieron y se ignoraron:
+      <strong>@string.Join(", ", Model.ColumnasIgnoradas)</strong>
+    </div>
+  }
+
+  <div class="card">
+    <div class="card-header-bar">
+      <span class="card-title"><span class="badge badge-info">Paso 2</span> &nbsp;Vista previa</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin:0">
+          <input type="checkbox" id="chkSoloProblemas" onchange="filtrarFilas()" />
+          Ver solo filas con problema
+        </label>
+
+        <form method="post" asp-page-handler="DescargarErrores" style="display:inline">
+          <input type="hidden" name="filasJson" value="@Model.FilasJson" />
+          <input type="hidden" name="encabezadosJson" value="@Model.EncabezadosJson" />
+          <input type="hidden" asp-for="Fecha" />
+          <button type="submit" class="btn-secondary">
+            <i class="bi bi-file-earmark-excel"></i> Descargar Excel con los errores
+          </button>
+        </form>
+
+        <form method="post" asp-page-handler="Importar" style="display:inline">
+          <input type="hidden" name="filasJson" value="@Model.FilasJson" />
+          <input type="hidden" name="encabezadosJson" value="@Model.EncabezadosJson" />
+          <input type="hidden" asp-for="IdProveedor" />
+          <input type="hidden" asp-for="Fecha" />
+          <button type="submit" class="btn-primary" disabled="@(!r.PuedeImportar)"
+                  title="@(r.PuedeImportar ? "" : "Corrige los errores antes de importar")"
+                  onclick="return confirm('Se crearán @r.Listas artículos con sus existencias. ¿Continuar?')">
+            <i class="bi bi-database-add"></i> Confirmar e importar (@r.Listas)
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="siif-table" id="tablaPreview">
+        <thead>
+          <tr>
+            <th>Fila</th><th>Estado</th><th>Nombre</th><th>Categoría</th><th>Presentación</th>
+            <th>Cantidad</th><th>P. compra</th><th>P. venta</th><th>Motivo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var f in Model.Filas)
+          {
+            var conProblema = f.TieneError || f.TieneAdvertencia;
+            var fondo = f.TieneError ? "#FEF2F2" : f.TieneAdvertencia ? "#FFFBEB" : "";
+            <tr data-problema="@conProblema.ToString().ToLowerInvariant()"
+                style="@(fondo.Length > 0 ? $"background:{fondo}" : "")">
+              <td><span class="badge badge-info">@f.NumeroFilaExcel</span></td>
+              <td>
+                @if (f.TieneError)
+                {
+                  <span class="badge badge-danger">Error</span>
+                }
+                else if (f.TieneAdvertencia)
+                {
+                  <span class="badge badge-warning">Advertencia</span>
+                }
+                else
+                {
+                  <span class="badge badge-success">Lista</span>
+                }
+              </td>
+              <td><strong>@f.Nombre</strong></td>
+              <td>@f.Categoria</td>
+              <td>@f.Presentacion</td>
+              <td>
+                @f.CantidadInicial.ToString("0.###", CultureInfo.InvariantCulture)@(f.VendidoPorPeso ? " lb" : "")
+              </td>
+              <td>L @f.PrecioCompra.ToString("N2", CultureInfo.InvariantCulture)</td>
+              <td>L @f.PrecioVenta.ToString("N2", CultureInfo.InvariantCulture)</td>
+              <td style="font-size:12px;color:var(--texto-sec);max-width:380px;white-space:normal">
+                @f.MotivosTexto
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+@section Scripts {
+  <script>
+    // Con varios cientos de filas la tabla es inmanejable: este filtro deja
+    // ver de un vistazo solo lo que hay que corregir. Es puramente visual,
+    // no cambia lo que se va a importar.
+    function filtrarFilas() {
+      const soloProblemas = document.getElementById('chkSoloProblemas').checked;
+      document.querySelectorAll('#tablaPreview tbody tr').forEach(tr => {
+        tr.style.display = (soloProblemas && tr.dataset.problema !== 'true') ? 'none' : '';
+      });
+    }
+  </script>
+}

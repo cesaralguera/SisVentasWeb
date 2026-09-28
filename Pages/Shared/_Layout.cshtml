@@ -36,6 +36,9 @@
         <a class="nav-item @(ViewData["Active"]?.ToString()=="Presentaciones"?"active":"")" href="/Presentaciones">
           <i class="bi bi-layers"></i> Presentaciones
         </a>
+        <a class="nav-item @(ViewData["Active"]?.ToString()=="Importacion"?"active":"")" href="/Importacion">
+          <i class="bi bi-file-earmark-arrow-up"></i> Carga masiva
+        </a>
       }
 
       <div class="nav-section">Ventas</div>

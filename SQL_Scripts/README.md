@@ -20,6 +20,7 @@ Scripts que definen tablas, columnas y stored procedures. **Necesarios para reco
 13. `SQL_Consultas_Reportes.sql` → `SQL_Consultas_Mejoras.sql`
 14. `SQL_Caja.sql`
 15. `SQL_Mantenimiento.sql`
+16. `SQL_Importacion_Inventario.sql` — soporte de la carga masiva de inventario desde Excel (`Pages/Importacion`). No crea ni redefine ningún stored procedure: la importación reutiliza `spinsertar_articulo`, `spinsertar_ingreso` y `spinsertar_detalle_ingreso` dentro de una sola transacción. Hace tres cosas: amplía `articulo.nombre` de `VARCHAR(50)` a `VARCHAR(70)` (corrige un truncamiento silencioso preexistente — los SPs y el C# ya mandaban 70), siembra el proveedor `INVENTARIO INICIAL` y crea el índice no único `IX_articulo_nombre` para abaratar la detección de duplicados. Ejecutar después de `SQL_Venta_Por_Peso.sql`.
 
 ## `OneTimeFixes/`
 Ya se aplicaron contra la base real y no aportan nada a una reconstrucción desde cero (el código C# actual ya asume el estado final que estos scripts dejaron). Se conservan solo como registro histórico:
